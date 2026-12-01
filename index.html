@@ -138,6 +138,9 @@
         <span class="znacka" id="miselni-znacka"></span>
         <div class="desno">
           <button class="gumb gumb-p" id="miselni-dodaj">Dodaj idejo</button>
+          <button class="gumb gumb-s" id="miselni-cel" title="Vzorec čez cel zaslon, povečan, da ga vidi ves razred">Cel zaslon</button>
+          <button class="gumb gumb-t" id="miselni-shrani" title="Shrani ta vzorec za pozneje">Shrani</button>
+          <button class="gumb gumb-t" id="miselni-odpri" title="Shranjeni vzorci">📁 Shranjeni</button>
           <button class="gumb gumb-t" id="miselni-pocisti">Počisti</button>
           <span class="okno-gumbi">
             <button class="okno-gumb" data-cel-zaslon title="Čez ves prostor">⛶</button>
@@ -147,7 +150,14 @@
         </div>
       </div>
       <div class="miselni-polje" id="miselni-polje">
-        <svg class="miselni-crte" id="miselni-crte" aria-hidden="true"></svg>
+        <div class="bes-knjiznica mv-knjiznica skrit" id="miselni-knjiznica" role="dialog" aria-label="Shranjeni miselni vzorci">
+          <div class="bes-knjiznica-glava"><b>Shranjeni miselni vzorci</b>
+            <button class="mini bes-knjiznica-zapri" id="miselni-knjiznica-zapri" aria-label="Zapri">✕</button></div>
+          <ul class="bes-seznam" id="miselni-seznam"></ul>
+        </div>
+        <div class="miselni-sloj" id="miselni-sloj">
+          <svg class="miselni-crte" id="miselni-crte" aria-hidden="true"></svg>
+        </div>
       </div>
       <p class="namig" id="miselni-namig" style="margin-top:10px;"><b>Dvoklik</b> na prazno = nova ideja · <b>povleci ●</b> z ideje na drugo idejo = povezava (na prazno = nova povezana ideja) · <b>Tab</b> med pisanjem = naslednja ideja · <b>klik na črto</b> = izbriši povezavo</p>
       <div class="prevzem-rocaj" aria-hidden="true"></div>

@@ -110,6 +110,9 @@ const Miselni = {
   povezave: Shramba.beri('miselniPovezave', []),   // [[id1,id2]]
   izbran: null,
   _el: {},                                         // id → element vozlišča
+  m: 1,                                            // povečava na celem zaslonu
+  cel: false,
+  _baza: null,                                     // velikost polja pred celim zaslonom
 
   shrani() {
     Shramba.pisi('miselniVozlisca', this.vozlisca);
@@ -117,6 +120,16 @@ const Miselni = {
   },
 
   polje() { return $('#miselni-polje'); },
+  /** Sloj z idejami in črtami; na celem zaslonu se poveča (ideje ostanejo na svojih mestih). */
+  sloj() { return $('#miselni-sloj'); },
+  _o: { x: 0, y: 0 },                              // na celem zaslonu: dodaten prostor levo/zgoraj
+  _w() { return this._baza ? this._baza.w + this._o.x : this.polje().clientWidth; },
+  _h() { return this._baza ? this._baza.h + this._o.y : this.polje().clientHeight; },
+  /** Točka miške v koordinatah idej (upošteva povečavo). */
+  _tocka(e) {
+    const r = this.sloj().getBoundingClientRect();
+    return { x: (e.clientX - r.left) / this.m, y: (e.clientY - r.top) / this.m };
+  },
 
   /** Nova ideja na (x, y) = sredina ideje v koordinatah polja. */
   dodajNa(x, y, { od = null, pisi = true } = {}) {
@@ -139,14 +152,14 @@ const Miselni = {
   dodaj() {
     if (this.izbran && this.vozlisca.some(v => v.id === this.izbran)) return this.dodajOtroka(this.izbran);
     const p = this.polje();
-    if (!this.vozlisca.length) return this.dodajNa(p.clientWidth / 2, p.clientHeight / 2);
+    if (!this.vozlisca.length) return this.dodajNa(this._w() / 2, this._h() / 2);
     // prvo prosto mesto v mreži
     for (let vr = 0; vr < 8; vr++) for (let st = 0; st < 8; st++) {
       const x = 90 + st * 170, y = 50 + vr * 90;
-      if (x > p.clientWidth - 60 || y > p.clientHeight - 30) continue;
+      if (x > this._w() - 60 || y > this._h() - 30) continue;
       if (!this._zasedeno(x, y)) return this.dodajNa(x, y);
     }
-    return this.dodajNa(p.clientWidth / 2 + (Math.random() - .5) * 80, p.clientHeight / 2 + (Math.random() - .5) * 60);
+    return this.dodajNa(this._w() / 2 + (Math.random() - .5) * 80, this._h() / 2 + (Math.random() - .5) * 60);
   },
 
   /** Nova ideja, povezana s starševsko, na prosto mesto okoli nje. */
@@ -161,7 +174,7 @@ const Miselni = {
     for (const k of koti) {
       const rad = k * Math.PI / 180, x = cx + Math.cos(rad) * r, y = cy + Math.sin(rad) * r * .62;
       const p = this.polje();
-      if (x < 60 || y < 26 || x > p.clientWidth - 60 || y > p.clientHeight - 26) continue;
+      if (x < 60 || y < 26 || x > this._w() - 60 || y > this._h() - 26) continue;
       if (!this._zasedeno(x, y) && !sosedje.some(s => this._blizu(s, x, y))) return this.dodajNa(x, y, { od: id });
     }
     return this.dodajNa(cx + r * .7, cy + 70, { od: id });
@@ -175,8 +188,9 @@ const Miselni = {
   },
   _omeji(v, el) {
     const p = this.polje();
-    v.x = Math.round(Math.min(Math.max(0, v.x), Math.max(0, p.clientWidth - el.offsetWidth)));
-    v.y = Math.round(Math.min(Math.max(0, v.y), Math.max(0, p.clientHeight - el.offsetHeight)));
+    const mx = this._baza ? -this._o.x : 0, my = this._baza ? -this._o.y : 0;
+    v.x = Math.round(Math.min(Math.max(mx, v.x), Math.max(mx, this._w() - el.offsetWidth)));
+    v.y = Math.round(Math.min(Math.max(my, v.y), Math.max(my, this._h() - el.offsetHeight)));
     el.style.left = v.x + 'px'; el.style.top = v.y + 'px';
   },
 
@@ -251,7 +265,7 @@ const Miselni = {
   },
 
   izris() {
-    const polje = this.polje();
+    const polje = this.sloj();
     polje.querySelectorAll('.mv-vozlisce').forEach(e => e.remove());
     this._el = {};
 
@@ -309,8 +323,8 @@ const Miselni = {
 
     el.addEventListener('pointermove', e => {
       if (!vlecem) return;
-      const dx = e.clientX - zx, dy = e.clientY - zy;
-      if (!premaknil && Math.hypot(dx, dy) < 5) return;
+      const dx = (e.clientX - zx) / this.m, dy = (e.clientY - zy) / this.m;
+      if (!premaknil && Math.hypot(dx, dy) * this.m < 5) return;
       premaknil = true;
       el.classList.add('vlecem');
       v.x = sx + dx; v.y = sy + dy;
@@ -335,10 +349,7 @@ const Miselni = {
     const rocaj = el.querySelector('.mv-rocaj');
     let aktivno = false, zx = 0, zy = 0, premaknil = false, cilj = null;
 
-    const tocka = e => {
-      const r = this.polje().getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
-    };
+    const tocka = e => this._tocka(e);
     const ciljPod = e => {
       const pod = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('mv-vozlisce'));
       return pod && pod !== el ? pod : null;
@@ -385,7 +396,7 @@ const Miselni = {
       const nad = c || ciljPod(e);
       if (nad) { this.povezi(v.id, nad.dataset.id); return; }
       const t = tocka(e), p = this.polje();
-      if (t.x < 0 || t.y < 0 || t.x > p.clientWidth || t.y > p.clientHeight) return;
+      if (t.x < 0 || t.y < 0 || t.x > this._w() || t.y > this._h()) return;
       this.dodajNa(t.x, t.y, { od: v.id });
     };
     rocaj.addEventListener('pointerup', konec);
@@ -420,10 +431,10 @@ const Miselni = {
     polje.addEventListener('pointerdown', e => {
       const crta = e.target.closest?.('.mv-povezava');
       if (crta) { e.preventDefault(); this.odstraniPovezavo(+crta.dataset.i); obvesti('Povezava izbrisana.'); return; }
-      if (e.target !== polje && e.target.id !== 'miselni-crte') return;
+      if (e.target !== polje && e.target.id !== 'miselni-crte' && e.target.id !== 'miselni-sloj') return;
       if (document.activeElement?.isContentEditable) document.activeElement.blur();
       this.izberi(null);
-      const r = polje.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const { x, y } = this._tocka(e);
       const zdaj = Date.now();
       if (zdaj - zadnji.t < 400 && Math.hypot(x - zadnji.x, y - zadnji.y) < 30) {
         e.preventDefault();
@@ -444,8 +455,112 @@ const Miselni = {
     // ob spremembi velikosti okna ideje ostanejo v polju
     new ResizeObserver(() => {
       if (!polje.clientWidth) return;            // skrito okno: nič ne premikaj
+      if (this.cel) { this._umeri(); return; }   // cel zaslon: le povečava, mesta ostanejo
       this.vozlisca.forEach(v => this._el[v.id] && this._omeji(v, this._el[v.id]));
       this.izrisCrt();
     }).observe(polje);
+  },
+
+  /* ---------------- cel zaslon ---------------- */
+
+  /** Vzorec čez cel zaslon: vse se sorazmerno poveča, da ga vidi ves razred;
+      urejaš lahko naprej (dvoklik, krogec, vlečenje). */
+  preklopiCel(vklop = !this.cel) {
+    if (vklop === this.cel) return;
+    const el = $('#prevzem-miselni');
+    if (vklop) {
+      const p = this.polje();
+      this._baza = { w: p.clientWidth, h: p.clientHeight };
+      this.cel = true;
+      el.classList.add('mv-cel');
+      const zahtevaj = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (zahtevaj) Promise.resolve(zahtevaj.call(el)).catch(() => {});
+    } else {
+      this.cel = false;
+      el.classList.remove('mv-cel');
+      if ((document.fullscreenElement || document.webkitFullscreenElement) === el)
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      this._baza = null;
+    }
+    // platno gre nad glavo in doke (kjer brskalnik celega zaslona ne zna, npr. iPad)
+    document.body.classList.toggle('pripomocek-cel', this.cel || !!$('.pw.cel-zaslon'));
+    const g = $('#miselni-cel');
+    g.textContent = this.cel ? '✕ Zapri cel zaslon' : 'Cel zaslon';
+    requestAnimationFrame(() => { this._umeri(); this.izrisCrt(); });
+  },
+
+  _umeri() {
+    const s = this.sloj(), p = this.polje();
+    if (!this.cel || !this._baza) { this.m = 1; this._o = { x: 0, y: 0 }; s.removeAttribute('style'); return; }
+    const m = this.m = Math.min(p.clientWidth / this._baza.w, p.clientHeight / this._baza.h);
+    // vzorec na sredini; prostor ob strani je uporaben (ideje lahko gredo tudi tja)
+    this._o = { x: (p.clientWidth / m - this._baza.w) / 2, y: (p.clientHeight / m - this._baza.h) / 2 };
+    Object.assign(s.style, {
+      width: this._baza.w + 'px', height: this._baza.h + 'px', left: '0px', top: '0px',
+      transform: `scale(${m}) translate(${this._o.x}px, ${this._o.y}px)`,
+    });
+  },
+
+  /* ---------------- shranjeni vzorci ---------------- */
+
+  shramba: oblacnaShramba('brihta_miselni', 'miselniShranjeni', p => ({
+    vozlisca: p.vozlisca.map(({ id, x, y, besedilo, barva }) => ({ id, x, y, besedilo, barva })),
+    povezave: p.povezave || [],
+  })),
+
+  async shraniKot() {
+    if (!this.vozlisca.length) { obvesti('Vzorec je prazen — najprej dodaj ideje.'); return; }
+    // predlog imena: ideja z največ povezavami (navadno osrednja)
+    const st = id => this.povezave.filter(p => p.includes(id)).length;
+    const glavna = [...this.vozlisca].sort((a, b) => st(b.id) - st(a.id))[0];
+    const ime = (prompt('Ime shranjenega miselnega vzorca:', glavna?.besedilo || '') || '').trim();
+    if (!ime) return;
+    const z = await this.shramba.dodaj(ime.slice(0, 80), { vozlisca: this.vozlisca, povezave: this.povezave });
+    obvesti(z.lokalno ? `»${ime}« shranjeno na tej napravi.` : `»${ime}« shranjeno — najdeš ga na vseh napravah.`);
+    if (!$('#miselni-knjiznica').classList.contains('skrit')) this._izrisiKnjiznico();
+  },
+
+  async odpriKnjiznico() {
+    const k = $('#miselni-knjiznica');
+    if (!k.classList.contains('skrit')) { k.classList.add('skrit'); return; }
+    this._izrisiKnjiznico();
+    k.classList.remove('skrit');
+    await this.shramba.nalozi();
+    if (!k.classList.contains('skrit')) this._izrisiKnjiznico();
+  },
+
+  _izrisiKnjiznico() {
+    const s = this.shramba.seznam;
+    $('#miselni-seznam').innerHTML = s.length ? s.map(x => `
+      <li class="bes-postavka">
+        <button class="bes-vstavi" data-id="${ubezi(x.id)}">
+          <b>${ubezi(x.ime)}</b><span>${ubezi((x.vozlisca || []).map(v => v.besedilo).join(' · ').slice(0, 90))}</span>
+        </button>
+        <button class="mini bes-izbrisi" data-id="${ubezi(x.id)}" title="Izbriši" aria-label="Izbriši ${ubezi(x.ime)}">${ikona('pospravi')}</button>
+      </li>`).join('')
+      : `<li class="namig">Še ni shranjenih vzorcev. Naredi vzorec in klikni »Shrani«.</li>`;
+  },
+
+  async _klikVKnjiznici(e) {
+    const izb = e.target.closest('.bes-izbrisi');
+    if (izb) {
+      const x = this.shramba.seznam.find(y => y.id === izb.dataset.id);
+      if (x && confirm(`Izbrišem shranjeni vzorec »${x.ime}«?`) && await this.shramba.brisi(x.id)) this._izrisiKnjiznico();
+      return;
+    }
+    const v = e.target.closest('.bes-vstavi');
+    const x = v && this.shramba.seznam.find(y => y.id === v.dataset.id);
+    if (!x) return;
+    if (this.vozlisca.length && !confirm(`Zamenjam trenutni vzorec z »${x.ime}«?\nTrenutni se izgubi, če ga nisi shranil.`)) return;
+    $('#miselni-knjiznica').classList.add('skrit');
+    this.vozlisca = (x.vozlisca || []).map(v => ({ ...v }));
+    this.povezave = (x.povezave || []).map(p => [...p]);
+    this.izbran = null;
+    this.izris();
+    // vzorec, narejen na večjem zaslonu, gre v vidno polje
+    requestAnimationFrame(() => {
+      if (!this.cel) this.vozlisca.forEach(v => this._el[v.id] && this._omeji(v, this._el[v.id]));
+      this.izrisCrt(); this.shrani();
+    });
   },
 };

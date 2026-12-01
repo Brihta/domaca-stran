@@ -121,54 +121,61 @@ function ocistiBesedilo(html) {
   return d.innerHTML;
 }
 
-const ShranjenaBesedila = {
-  URL: 'https://brihta-455eb-default-rtdb.europe-west1.firebasedatabase.app/brihta_besedila',
-  seznam: Shramba.beri('besedilaShranjena', []),     // [{id, ime, html, ts}]
+/** Shranjeno za pozneje: v Firebase (vidno na vseh napravah), kopija na napravi.
+    Brez interneta se shrani le na napravo in gre gor ob naslednjem nalaganju.
+    pripravi(podatki) vrne polja, ki se shranijo poleg imena. */
+function oblacnaShramba(pot, kljuc, pripravi) {
+  return {
+    URL: 'https://brihta-455eb-default-rtdb.europe-west1.firebasedatabase.app/' + pot,
+    seznam: Shramba.beri(kljuc, []),                 // [{id, ime, …, ts}]
 
-  _shraniLokalno() { Shramba.pisi('besedilaShranjena', this.seznam); },
+    _shraniLokalno() { Shramba.pisi(kljuc, this.seznam); },
+    _uredi() { this.seznam.sort((a, b) => a.ime.localeCompare(b.ime, 'sl')); },
 
-  async nalozi() {
-    try {
-      const r = await fetch(`${this.URL}.json`, { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status);
-      const podatki = await r.json() || {};
-      const s = Object.entries(podatki).map(([id, v]) => ({ id, ...v }));
-      // tista, ki so bila shranjena brez interneta, ostanejo in gredo zdaj gor
-      const lokalna = this.seznam.filter(x => x.lokalno);
-      this.seznam = s;
-      for (const x of lokalna) await this.dodaj(x.ime, x.html);
-    } catch (_) { /* brez interneta: ostane kopija na napravi */ }
-    this.seznam.sort((a, b) => a.ime.localeCompare(b.ime, 'sl'));
-    this._shraniLokalno();
-    return this.seznam;
-  },
-
-  async dodaj(ime, html) {
-    const zapis = { ime, html: ocistiBesedilo(html), ts: Date.now() };
-    try {
-      const r = await fetch(`${this.URL}.json`, { method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zapis) });
-      if (!r.ok) throw new Error(r.status);
-      zapis.id = (await r.json()).name;
-    } catch (_) { zapis.id = 'l-' + novId(); zapis.lokalno = true; }
-    this.seznam.push(zapis);
-    this.seznam.sort((a, b) => a.ime.localeCompare(b.ime, 'sl'));
-    this._shraniLokalno();
-    return zapis;
-  },
-
-  async brisi(id) {
-    if (!id.startsWith('l-')) {
+    async nalozi() {
       try {
-        const r = await fetch(`${this.URL}/${encodeURIComponent(id)}.json`, { method: 'DELETE' });
+        const r = await fetch(`${this.URL}.json`, { cache: 'no-store' });
         if (!r.ok) throw new Error(r.status);
-      } catch (_) { obvesti('Brez povezave — besedila ni bilo mogoče izbrisati.'); return false; }
-    }
-    this.seznam = this.seznam.filter(x => x.id !== id);
-    this._shraniLokalno();
-    return true;
-  },
-};
+        const podatki = await r.json() || {};
+        const lokalna = this.seznam.filter(x => x.lokalno);
+        this.seznam = Object.entries(podatki).map(([id, v]) => ({ id, ...v }));
+        for (const x of lokalna) await this.dodaj(x.ime, x);
+      } catch (_) { /* brez interneta: ostane kopija na napravi */ }
+      this._uredi();
+      this._shraniLokalno();
+      return this.seznam;
+    },
+
+    async dodaj(ime, podatki) {
+      const zapis = { ime, ...pripravi(podatki), ts: Date.now() };
+      try {
+        const r = await fetch(`${this.URL}.json`, { method: 'POST',
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zapis) });
+        if (!r.ok) throw new Error(r.status);
+        zapis.id = (await r.json()).name;
+      } catch (_) { zapis.id = 'l-' + novId(); zapis.lokalno = true; }
+      this.seznam.push(zapis);
+      this._uredi();
+      this._shraniLokalno();
+      return zapis;
+    },
+
+    async brisi(id) {
+      if (!id.startsWith('l-')) {
+        try {
+          const r = await fetch(`${this.URL}/${encodeURIComponent(id)}.json`, { method: 'DELETE' });
+          if (!r.ok) throw new Error(r.status);
+        } catch (_) { obvesti('Brez povezave — ni bilo mogoče izbrisati.'); return false; }
+      }
+      this.seznam = this.seznam.filter(x => x.id !== id);
+      this._shraniLokalno();
+      return true;
+    },
+  };
+}
+
+const ShranjenaBesedila = oblacnaShramba('brihta_besedila', 'besedilaShranjena',
+  p => ({ html: ocistiBesedilo(typeof p === 'string' ? p : p.html) }));
 
 Platno.registriraj('besedilo', {
   naslov: 'Besedilo',

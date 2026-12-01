@@ -208,6 +208,17 @@ function poveziOrodja() {
   $('#miselni-dodaj').addEventListener('click', () => Miselni.dodaj());
   $('#miselni-pocisti').addEventListener('click', () => Miselni.pocisti());
   Miselni.poveziPolje();
+  $('#miselni-cel').addEventListener('click', () => Miselni.preklopiCel());
+  $('#miselni-shrani').addEventListener('click', () => Miselni.shraniKot());
+  $('#miselni-odpri').addEventListener('click', () => Miselni.odpriKnjiznico());
+  $('#miselni-knjiznica-zapri').addEventListener('click', () => $('#miselni-knjiznica').classList.add('skrit'));
+  $('#miselni-seznam').addEventListener('click', e => Miselni._klikVKnjiznici(e));
+  // brskalnik je zapustil cel zaslon (Esc): tudi vzorec gre nazaj v okno
+  const obIzhoduMv = () => {
+    if (Miselni.cel && (document.fullscreenElement || document.webkitFullscreenElement) !== $('#prevzem-miselni')) Miselni.preklopiCel(false);
+  };
+  document.addEventListener('fullscreenchange', obIzhoduMv);
+  document.addEventListener('webkitfullscreenchange', obIzhoduMv);
 }
 
 /** Premikanje izbirnika junakov; dovoljen je tudi odmik navzgor. */
