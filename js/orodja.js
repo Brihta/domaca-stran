@@ -271,12 +271,13 @@ const Miselni = {
 
     this.vozlisca.forEach(v => {
       const el = document.createElement('div');
-      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '');
+      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '') + (v.polno ? ' polno' : '');
       el.dataset.id = v.id;
       el.style.cssText = `left:${v.x}px; top:${v.y}px; --vb:${v.barva}`;
       el.innerHTML = `
         <span class="mv-besedilo" spellcheck="false" data-prazno="Napiši idejo">${ubezi(v.besedilo)}</span>
         <button class="mv-brisi" title="Izbriši idejo" aria-label="Izbriši idejo">×</button>
+        <button class="mv-barvaj" title="Pobarvaj — glavna veja (klikni še enkrat za navadno)" aria-label="Pobarvaj idejo"></button>
         <span class="mv-rocaj" title="Povleci do druge ideje (ali klikni za novo)" aria-hidden="true"></span>`;
       polje.appendChild(el);
       this._el[v.id] = el;
@@ -298,6 +299,14 @@ const Miselni = {
 
       el.querySelector('.mv-brisi').addEventListener('click', e => { e.stopPropagation(); this.odstrani(v.id); });
       el.querySelector('.mv-brisi').addEventListener('pointerdown', e => e.stopPropagation());
+      const barvaj = el.querySelector('.mv-barvaj');
+      barvaj.addEventListener('pointerdown', e => e.stopPropagation());
+      barvaj.addEventListener('click', e => {
+        e.stopPropagation();
+        v.polno = !v.polno;
+        el.classList.toggle('polno', v.polno);
+        this.shrani(); this.izrisCrt();
+      });
 
       this._vlecenje(el, v);
       this._povezovanje(el, v);
@@ -309,15 +318,19 @@ const Miselni = {
 
   /** Vleci idejo za premik; klik brez premika = pisanje. */
   _vlecenje(el, v) {
-    let zx = 0, zy = 0, sx = 0, sy = 0, vlecem = false, premaknil = false;
+    let zx = 0, zy = 0, vlecem = false, premaknil = false, skupina = [];
 
     el.addEventListener('pointerdown', e => {
-      if (e.button > 0 || e.target.closest('.mv-brisi, .mv-rocaj')) return;
+      if (e.button > 0 || e.target.closest('.mv-brisi, .mv-rocaj, .mv-barvaj')) return;
       if (el.classList.contains('pisem') && e.target.closest('.mv-besedilo')) return;   // premik kazalke v besedilu
       e.preventDefault();
       vlecem = true; premaknil = false;
       el.setPointerCapture(e.pointerId);
-      zx = e.clientX; zy = e.clientY; sx = v.x; sy = v.y;
+      zx = e.clientX; zy = e.clientY;
+      // z idejo gredo tudi njene veje (Shift: samo ta ideja)
+      const ids = [v.id, ...(e.shiftKey ? [] : this._veje(v.id))];
+      skupina = ids.map(id => ({ v: this.vozlisca.find(z => z.id === id), el: this._el[id] }))
+        .filter(g => g.v && g.el).map(g => ({ ...g, sx: g.v.x, sy: g.v.y }));
       this.izberi(v.id);
     });
 
@@ -327,8 +340,17 @@ const Miselni = {
       if (!premaknil && Math.hypot(dx, dy) * this.m < 5) return;
       premaknil = true;
       el.classList.add('vlecem');
-      v.x = sx + dx; v.y = sy + dy;
-      this._omeji(v, el);
+      // vsa skupina se premakne enako; ustavi se, ko bi katera ideja zapustila polje
+      const mx = this._baza ? -this._o.x : 0, my = this._baza ? -this._o.y : 0;
+      let ddx = dx, ddy = dy;
+      for (const g of skupina) {
+        ddx = Math.min(Math.max(ddx, mx - g.sx), this._w() - g.el.offsetWidth - g.sx);
+        ddy = Math.min(Math.max(ddy, my - g.sy), this._h() - g.el.offsetHeight - g.sy);
+      }
+      for (const g of skupina) {
+        g.v.x = Math.round(g.sx + ddx); g.v.y = Math.round(g.sy + ddy);
+        g.el.style.left = g.v.x + 'px'; g.el.style.top = g.v.y + 'px';
+      }
       this.izrisCrt();
     });
 
@@ -342,6 +364,31 @@ const Miselni = {
     };
     el.addEventListener('pointerup', konec);
     el.addEventListener('pointercancel', konec);
+  },
+
+  /** Veje ideje: ideje, ki so z osrednjo idejo povezane samo prek nje.
+      Osrednja ideja je tista, od katere so vse druge najbližje (središče vzorca);
+      ta se premika sama. */
+  _veje(id) {
+    const sosedje = {};
+    this.vozlisca.forEach(v => { sosedje[v.id] = []; });
+    this.povezave.forEach(([a, b]) => { if (sosedje[a] && sosedje[b]) { sosedje[a].push(b); sosedje[b].push(a); } });
+    const bfs = (od, brez = null) => {
+      const razd = { [od]: 0 }, vrsta = [od];
+      while (vrsta.length) {
+        const x = vrsta.shift();
+        for (const y of sosedje[x]) if (y !== brez && razd[y] === undefined) { razd[y] = razd[x] + 1; vrsta.push(y); }
+      }
+      return razd;
+    };
+    const skupina = Object.keys(bfs(id));
+    if (skupina.length < 2) return [];
+    const red = this.vozlisca.map(v => v.id);
+    const sredisce = skupina.map(x => ({ x, ecc: Math.max(...Object.values(bfs(x))), st: sosedje[x].length }))
+      .sort((a, b) => a.ecc - b.ecc || b.st - a.st || red.indexOf(a.x) - red.indexOf(b.x))[0].x;
+    if (sredisce === id) return [];
+    const doseg = bfs(sredisce, id);
+    return skupina.filter(x => x !== id && doseg[x] === undefined);
   },
 
   /** Krogec ●: povleci na drugo idejo (povezava) ali na prazno (nova povezana ideja). */
@@ -504,7 +551,7 @@ const Miselni = {
   /* ---------------- shranjeni vzorci ---------------- */
 
   shramba: oblacnaShramba('brihta_miselni', 'miselniShranjeni', p => ({
-    vozlisca: p.vozlisca.map(({ id, x, y, besedilo, barva }) => ({ id, x, y, besedilo, barva })),
+    vozlisca: p.vozlisca.map(({ id, x, y, besedilo, barva, polno }) => ({ id, x, y, besedilo, barva, polno: !!polno })),
     povezave: p.povezave || [],
   })),
 
