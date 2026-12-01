@@ -12,7 +12,7 @@ v slovenščini in prilagojeno naši šoli.
 | Orodje | Kaj naredi |
 |---|---|
 | **Skupine** | razdeli razred v pare, trojke ali ekipe |
-| **Žreb** | izbere učenca; z možnostjo, da vsak pride na vrsto enkrat na krog |
+| **Žreb** | izbere učenca; z možnostjo, da vsak pride na vrsto enkrat na krog; gumb **Pop-up** da samo kolo v plavajoče okno, ki je vedno na vrhu (Chrome, Edge) |
 | **Časovnik** | odštevanje za nalogo, z zvokom ob koncu |
 | **Urnik** | ure so že iz šolskega zvonca, vpišeš le predmet |
 | **Pustolovščina** | učenci zbirajo točke in razvijajo svojega junaka |

@@ -3,6 +3,8 @@
    Kolo z imeni, kot Bingo (brihta.github.io/bingo), a v oknu na platnu.
    Izbrani ostane na kolesu (utripa), dokler se kolo ne zavrti znova;
    ko ostaneta dva, je drugi končni zmagovalec.
+   Pop-up: kolo z gumbom gre v Chromovo plavajoče okno (Document Picture-in-Picture),
+   ki je vedno na vrhu, tudi nad drugimi stranmi in programi.
    ===================================================================== */
 'use strict';
 
@@ -25,6 +27,8 @@ const Zreb = {
   utrip: null,
   avdio: null,
   predstavitev: false,                           // kolo čez cel zaslon
+  pip: null,                                     // plavajoče okno (pop-up) ali null
+  el: {},                                        // kolo, platno, rezultat, gumb — selijo se v pop-up
 
   shrani() {
     Shramba.pisi('zrebImena', this.imena);
@@ -41,7 +45,7 @@ const Zreb = {
       return;
     }
     this._pocistiCakajocega();
-    $('#zreb-rezultat').innerHTML = '';
+    this.el.rezultat.innerHTML = '';
     this.imena = a.map(u => u.ime).slice(0, NAJVEC_IMEN);
     this.izzrebani = [];
     this.izRazreda = true;
@@ -79,7 +83,7 @@ const Zreb = {
 
   pocisti() {
     if (this.vrti) return;
-    $('#zreb-rezultat').innerHTML = '';
+    this.el.rezultat.innerHTML = '';
     this.cakajoci = null;
     this.imena = []; this.izzrebani = []; this.izRazreda = false;
     this.shrani(); this.izris();
@@ -91,7 +95,7 @@ const Zreb = {
     this._pocistiCakajocega();
     const nazaj = this.izzrebani.map(i => i.ime).filter(ime => !this.imena.includes(ime));
     this.imena.push(...nazaj);
-    $('#zreb-rezultat').innerHTML = '';
+    this.el.rezultat.innerHTML = '';
     this.izzrebani = [];
     this.shrani(); this.izris();
   },
@@ -109,7 +113,7 @@ const Zreb = {
     if (!this.avdio) { try { this.avdio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
 
     this.vrti = true;
-    $('#zreb-rezultat').innerHTML = '';
+    this.el.rezultat.innerHTML = '';
     this._osveziGumb();
 
     const n = this.imena.length, rezina = Math.PI * 2 / n;
@@ -128,10 +132,10 @@ const Zreb = {
       this.kot = zacetek + upocasni * skupaj;
       if (this.kot - zadnjiTik >= rezina) { zadnjiTik = this.kot; this._tik(1 - upocasni); }
       this.izrisKolesa();
-      if (napredek < 1) requestAnimationFrame(korak);
+      if (napredek < 1) this._okno().requestAnimationFrame(korak);
       else this._izberi();
     };
-    requestAnimationFrame(korak);
+    this._okno().requestAnimationFrame(korak);
   },
 
   _izberi() {
@@ -157,17 +161,17 @@ const Zreb = {
         this.izzrebani.push({ ime: zmagovalec, zmagovalec: true });
         this.imena = [];
         this.shrani(); this.izris();
-        $('#zreb-rezultat').innerHTML =
+        this.el.rezultat.innerHTML =
           `<span class="zr-rez-napis">Končni zmagovalec</span><span class="zr-rez-ime zlato">${ubezi(zmagovalec)}</span>`;
         this._fanfara();
-        ognjemet();
+        ognjemet(this._okno());
       }, 2000);
     }
     this.shrani(); this.izris();
   },
 
   _pokaziRezultat(ime) {
-    $('#zreb-rezultat').innerHTML =
+    this.el.rezultat.innerHTML =
       `<span class="zr-rez-napis">Izbran je</span><span class="zr-rez-ime">${ubezi(ime)}</span>`;
   },
 
@@ -176,19 +180,19 @@ const Zreb = {
     if (this.cakajoci === null) return;
     if (this.izloci && this.cakajoci < this.imena.length) this.imena.splice(this.cakajoci, 1);
     this.cakajoci = null;
-    cancelAnimationFrame(this.utrip); this.utrip = null;
-    $('#zreb-rezultat').innerHTML = '';
+    this._utripZeton = (this._utripZeton || 0) + 1; this.utrip = null;
+    this.el.rezultat.innerHTML = '';
     this.shrani();
   },
 
   _zacniUtrip() {
-    cancelAnimationFrame(this.utrip);
+    const zeton = this._utripZeton = (this._utripZeton || 0) + 1;   // ob selitvi okna stara zanka obmolkne
     const zanka = () => {
-      if (this.cakajoci === null) return;
+      if (this.cakajoci === null || zeton !== this._utripZeton) return;
       this.izrisKolesa();
-      this.utrip = requestAnimationFrame(zanka);
+      this.utrip = this._okno().requestAnimationFrame(zanka);
     };
-    this.utrip = requestAnimationFrame(zanka);
+    this.utrip = this._okno().requestAnimationFrame(zanka);
   },
 
   /* ---------------- cel zaslon ---------------- */
@@ -204,10 +208,62 @@ const Zreb = {
     if (vklop) {
       const zahtevaj = el.requestFullscreen || el.webkitRequestFullscreen;
       if (zahtevaj) Promise.resolve(zahtevaj.call(el)).catch(() => {});
-      $('#zreb-gumb').focus({ preventScroll: true });
+      this.el.gumb.focus({ preventScroll: true });
     } else if (trenutni === el) {
       (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     }
+    requestAnimationFrame(() => this.izrisKolesa());
+  },
+
+  /* ---------------- pop-up ---------------- */
+
+  /** Okno, v katerem je kolo (glavno ali pop-up). */
+  _okno() { return this.pip || window; },
+
+  /** Samo kolo v majhnem plavajočem oknu, ki je vedno na vrhu. */
+  async odpriPopup() {
+    if (this.pip) { this.pip.focus(); return; }
+    if (!('documentPictureInPicture' in window)) {
+      obvesti('Pop-up deluje v Chromu ali Edgeu na računalniku.'); return;
+    }
+    if (this.predstavitev) this.preklopiPredstavitev(false);
+    let w;
+    try {
+      w = await documentPictureInPicture.requestWindow({ width: 400, height: 500 });
+    } catch (_) { obvesti('Pop-up okna ni bilo mogoče odpreti.'); return; }
+    const d = w.document;
+    d.title = 'Žreb';
+    // isti slogi kot na strani (z absolutnimi naslovi, pop-up nima svojega)
+    let nalaganj = 0;
+    $$('link[rel="stylesheet"]').forEach(l => {
+      const n = d.createElement('link');
+      n.rel = 'stylesheet'; n.href = l.href;
+      nalaganj++;
+      n.onload = n.onerror = () => { if (--nalaganj === 0) this.izrisKolesa(); };
+      d.head.appendChild(n);
+    });
+    d.body.className = 'zr-pip-telo';
+    d.body.appendChild(this.el.levo);
+    this.pip = w;
+    $('#prevzem-zreb').classList.add('v-popupu');
+    w.addEventListener('pagehide', () => this._zapriPopup());
+    w.addEventListener('resize', () => this.izrisKolesa());
+    d.addEventListener('keydown', e => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.zavrti(); }
+    });
+    if (this.cakajoci !== null) this._zacniUtrip();
+    this.izrisKolesa();
+  },
+
+  /** Pop-up zaprt (✕ ali »Vrni kolo sem«): kolo gre nazaj v okno žreba. */
+  _zapriPopup() {
+    if (!this.pip) return;
+    const w = this.pip;
+    this.pip = null;
+    $('#prevzem-zreb .zr-telo').prepend(this.el.levo);
+    $('#prevzem-zreb').classList.remove('v-popupu');
+    if (!w.closed) w.close();
+    if (this.cakajoci !== null) this._zacniUtrip();
     requestAnimationFrame(() => this.izrisKolesa());
   },
 
@@ -247,12 +303,12 @@ const Zreb = {
 
   /** Kolo zapolni ves prostor, ki ga ima v oknu — ob vsaki spremembi velikosti. */
   izrisKolesa() {
-    const ovoj = $('#zreb-kolo'), platno = $('#zreb-platno');
+    const ovoj = this.el.kolo, platno = this.el.platno;
     if (!ovoj.offsetParent) return;              // okno je zaprto
     const vel = Math.floor(Math.min(ovoj.clientWidth, ovoj.clientHeight));
     if (vel < 40) return;
     ovoj.style.setProperty('--kolo', vel + 'px');   // kazalec sede na rob kolesa
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this._okno().devicePixelRatio || 1;
     if (platno.width !== vel * dpr) {
       platno.width = platno.height = vel * dpr;
       platno.style.width = platno.style.height = vel + 'px';
@@ -327,8 +383,8 @@ const Zreb = {
   },
 
   _osveziGumb() {
-    $('#zreb-gumb').disabled = this.vrti;
-    $('#zreb-gumb').textContent = this.vrti ? 'Vrti se …' : 'Zavrti!';
+    this.el.gumb.disabled = this.vrti;
+    this.el.gumb.textContent = this.vrti ? 'Vrti se …' : 'Zavrti!';
   },
 
   izris() {
@@ -360,7 +416,11 @@ const Zreb = {
   },
 
   povezi() {
-    $('#zreb-gumb').addEventListener('click', () => this.zavrti());
+    this.el = { levo: $('#prevzem-zreb .zr-levo'), kolo: $('#zreb-kolo'), platno: $('#zreb-platno'),
+                rezultat: $('#zreb-rezultat'), gumb: $('#zreb-gumb') };
+    $('#zreb-popup').addEventListener('click', () => this.odpriPopup());
+    $('#zreb-vrni').addEventListener('click', () => this._zapriPopup());
+    this.el.gumb.addEventListener('click', () => this.zavrti());
     $('#zreb-dodaj').addEventListener('click', () => { this.dodaj($('#zreb-vnos').value); $('#zreb-vnos').value = ''; });
     $('#zreb-vnos').addEventListener('keydown', e => {
       if (e.key === 'Enter') { this.dodaj(e.target.value); e.target.value = ''; }
@@ -389,7 +449,7 @@ const Zreb = {
     document.addEventListener('fullscreenchange', () => this._obIzhoduIzCelega());
     document.addEventListener('webkitfullscreenchange', () => this._obIzhoduIzCelega());
     // Na celem zaslonu kolo zavrtiš tudi s tapom nanj ali s preslednico (daljinec, tipkovnica).
-    $('#zreb-kolo').addEventListener('click', () => { if (this.predstavitev) this.zavrti(); });
+    this.el.kolo.addEventListener('click', () => { if (this.predstavitev || this.pip) this.zavrti(); });
     document.addEventListener('keydown', e => {
       if (!this.predstavitev || e.target.matches('input, textarea, [contenteditable]')) return;
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.zavrti(); }
@@ -408,21 +468,21 @@ const Zreb = {
 /* ------------------------------------------------------------------ *
  * OGNJEMET — za končnega zmagovalca
  * ------------------------------------------------------------------ */
-function ognjemet() {
+function ognjemet(okno = window) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const ovoj = document.createElement('div');
+  const ovoj = okno.document.createElement('div');
   ovoj.className = 'ognjemet';
   // na celem zaslonu je viden samo celozaslonski element
-  (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(ovoj);
+  (okno.document.fullscreenElement || okno.document.webkitFullscreenElement || okno.document.body).appendChild(ovoj);
   const barve = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#ffa07a', '#f7dc6f', '#bb8fce', '#85c1e2'];
 
   for (let k = 0; k < 15; k++) {
     setTimeout(() => {
-      const x = Math.random() * innerWidth;
-      const y = innerHeight * (0.1 + Math.random() * 0.6);
+      const x = Math.random() * okno.innerWidth;
+      const y = okno.innerHeight * (0.1 + Math.random() * 0.6);
       const barva = barve[Math.floor(Math.random() * barve.length)];
       for (let i = 0; i < 30; i++) {
-        const d = document.createElement('i');
+        const d = okno.document.createElement('i');
         d.style.cssText = `left:${x}px;top:${y}px;background:${barva};box-shadow:0 0 10px ${barva}`;
         ovoj.appendChild(d);
         const kot = Math.PI * 2 * i / 30, hitrost = 100 + Math.random() * 100;
@@ -435,9 +495,9 @@ function ognjemet() {
           px += vx * 0.016; py += vy * 0.016 + 100 * s;
           d.style.transform = `translate(${px - x}px,${py - y}px) scale(${zivljenje})`;
           d.style.opacity = zivljenje;
-          requestAnimationFrame(let_);
+          okno.requestAnimationFrame(let_);
         };
-        requestAnimationFrame(let_);
+        okno.requestAnimationFrame(let_);
       }
     }, k * 200);
   }
