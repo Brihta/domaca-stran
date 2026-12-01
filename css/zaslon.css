@@ -903,6 +903,19 @@ body.zr-pip-telo .zr-vrti { min-width:min(70%, 320px); font-size:clamp(16px, 4.5
   border-radius:18px; border:1px solid var(--rob);
 }
 .mv-knjiznica { left:auto; right:12px; top:12px; bottom:12px; width:min(380px, calc(100% - 24px)); z-index:5; cursor:default; }
+.mv-pogled {
+  position:absolute; right:10px; bottom:10px; z-index:4; display:flex; gap:2px; padding:3px;
+  background:rgba(255,255,255,.94); border:1px solid var(--rob-md); border-radius:12px;
+  box-shadow:0 2px 10px rgba(20,30,60,.12); cursor:default; user-select:none; -webkit-user-select:none;
+}
+.mv-pogled button {
+  min-width:32px; height:32px; padding:0 8px; border:none; border-radius:9px; background:none; cursor:pointer;
+  font-family:inherit; font-size:15px; font-weight:800; color:var(--text2);
+}
+.mv-pogled button:hover { background:var(--kartica-2); color:var(--brand-blue-dk); }
+#mv-odstotek { min-width:58px; font-size:12.5px; font-variant-numeric:tabular-nums; }
+#mv-prilagodi { font-size:12.5px; }
+.miselni-polje.premikam, .miselni-polje.premikam * { cursor:grabbing !important; }
 .miselni-sloj { position:absolute; inset:0; transform-origin:0 0; }
 /* cel zaslon: okno čez ves zaslon, glava ostane (Dodaj idejo, Zapri), sloj se poveča */
 .prevzem.mv-cel {

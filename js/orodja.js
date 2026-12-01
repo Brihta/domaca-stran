@@ -122,9 +122,15 @@ const Miselni = {
   polje() { return $('#miselni-polje'); },
   /** Sloj z idejami in črtami; na celem zaslonu se poveča (ideje ostanejo na svojih mestih). */
   sloj() { return $('#miselni-sloj'); },
-  _o: { x: 0, y: 0 },                              // na celem zaslonu: dodaten prostor levo/zgoraj
-  _w() { return this._baza ? this._baza.w + this._o.x : this.polje().clientWidth; },
-  _h() { return this._baza ? this._baza.h + this._o.y : this.polje().clientHeight; },
+  _o: { x: 0, y: 0 },                              // zamik pogleda (v enotah vzorca)
+  zoom: Shramba.beri('miselniPogled', null)?.zoom || 1,   // povečava, ki jo izbereš (− / + / kolešček / prsta)
+  pan: Shramba.beri('miselniPogled', null)?.pan || { x: 0, y: 0 },   // premik pogleda (vlečenje praznega polja)
+  /** Privzeti pogled (100 %, nepremaknjen, v oknu): le tu ideje ostanejo znotraj polja. */
+  _prost() { return !this.cel && this.zoom === 1 && !this.pan.x && !this.pan.y; },
+  /** Viden del vzorca v enotah vzorca. */
+  _min() { return { x: -this._o.x, y: -this._o.y }; },
+  _w() { return -this._o.x + this.polje().clientWidth / this.m; },
+  _h() { return -this._o.y + this.polje().clientHeight / this.m; },
   /** Točka miške v koordinatah idej (upošteva povečavo). */
   _tocka(e) {
     const r = this.sloj().getBoundingClientRect();
@@ -152,14 +158,15 @@ const Miselni = {
   dodaj() {
     if (this.izbran && this.vozlisca.some(v => v.id === this.izbran)) return this.dodajOtroka(this.izbran);
     const p = this.polje();
-    if (!this.vozlisca.length) return this.dodajNa(this._w() / 2, this._h() / 2);
+    if (!this.vozlisca.length) return this.dodajNa((this._min().x + this._w()) / 2, (this._min().y + this._h()) / 2);
     // prvo prosto mesto v mreži
+    const mn = this._min();
     for (let vr = 0; vr < 8; vr++) for (let st = 0; st < 8; st++) {
-      const x = 90 + st * 170, y = 50 + vr * 90;
+      const x = mn.x + 90 + st * 170, y = mn.y + 50 + vr * 90;
       if (x > this._w() - 60 || y > this._h() - 30) continue;
       if (!this._zasedeno(x, y)) return this.dodajNa(x, y);
     }
-    return this.dodajNa(this._w() / 2 + (Math.random() - .5) * 80, this._h() / 2 + (Math.random() - .5) * 60);
+    return this.dodajNa((this._min().x + this._w()) / 2 + (Math.random() - .5) * 80, (this._min().y + this._h()) / 2 + (Math.random() - .5) * 60);
   },
 
   /** Nova ideja, povezana s starševsko, na prosto mesto okoli nje. */
@@ -174,7 +181,8 @@ const Miselni = {
     for (const k of koti) {
       const rad = k * Math.PI / 180, x = cx + Math.cos(rad) * r, y = cy + Math.sin(rad) * r * .62;
       const p = this.polje();
-      if (x < 60 || y < 26 || x > this._w() - 60 || y > this._h() - 26) continue;
+      const mn = this._min();
+      if (x < mn.x + 60 || y < mn.y + 26 || x > this._w() - 60 || y > this._h() - 26) continue;
       if (!this._zasedeno(x, y) && !sosedje.some(s => this._blizu(s, x, y))) return this.dodajNa(x, y, { od: id });
     }
     return this.dodajNa(cx + r * .7, cy + 70, { od: id });
@@ -188,9 +196,10 @@ const Miselni = {
   },
   _omeji(v, el) {
     const p = this.polje();
-    const mx = this._baza ? -this._o.x : 0, my = this._baza ? -this._o.y : 0;
-    v.x = Math.round(Math.min(Math.max(mx, v.x), Math.max(mx, this._w() - el.offsetWidth)));
-    v.y = Math.round(Math.min(Math.max(my, v.y), Math.max(my, this._h() - el.offsetHeight)));
+    if (this._prost()) {
+      v.x = Math.round(Math.min(Math.max(0, v.x), Math.max(0, this._w() - el.offsetWidth)));
+      v.y = Math.round(Math.min(Math.max(0, v.y), Math.max(0, this._h() - el.offsetHeight)));
+    } else { v.x = Math.round(v.x); v.y = Math.round(v.y); }
     el.style.left = v.x + 'px'; el.style.top = v.y + 'px';
   },
 
@@ -341,9 +350,9 @@ const Miselni = {
       premaknil = true;
       el.classList.add('vlecem');
       // vsa skupina se premakne enako; ustavi se, ko bi katera ideja zapustila polje
-      const mx = this._baza ? -this._o.x : 0, my = this._baza ? -this._o.y : 0;
       let ddx = dx, ddy = dy;
-      for (const g of skupina) {
+      const mx = 0, my = 0;
+      if (this._prost()) for (const g of skupina) {
         ddx = Math.min(Math.max(ddx, mx - g.sx), this._w() - g.el.offsetWidth - g.sx);
         ddy = Math.min(Math.max(ddy, my - g.sy), this._h() - g.el.offsetHeight - g.sy);
       }
@@ -443,7 +452,8 @@ const Miselni = {
       const nad = c || ciljPod(e);
       if (nad) { this.povezi(v.id, nad.dataset.id); return; }
       const t = tocka(e), p = this.polje();
-      if (t.x < 0 || t.y < 0 || t.x > this._w() || t.y > this._h()) return;
+      const mn = this._min();
+      if (t.x < mn.x || t.y < mn.y || t.x > this._w() || t.y > this._h()) return;
       this.dodajNa(t.x, t.y, { od: v.id });
     };
     rocaj.addEventListener('pointerup', konec);
@@ -483,14 +493,62 @@ const Miselni = {
       this.izberi(null);
       const { x, y } = this._tocka(e);
       const zdaj = Date.now();
-      if (zdaj - zadnji.t < 400 && Math.hypot(x - zadnji.x, y - zadnji.y) < 30) {
+      if (zdaj - zadnji.t < 400 && Math.hypot(x - zadnji.x, y - zadnji.y) < 30 && !prsti.size) {
         e.preventDefault();
         zadnji.t = 0;
         this.dodajNa(x, y);
         return;
       }
       zadnji = { t: zdaj, x, y };
+      // vlečenje praznega polja premakne pogled; dva prsta povečata/pomanjšata
+      prsti.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try { polje.setPointerCapture(e.pointerId); } catch (_) {}
     });
+    const prsti = new Map();
+    let premik = false;
+    polje.addEventListener('pointermove', e => {
+      const prej = prsti.get(e.pointerId);
+      if (!prej) return;
+      const zdaj = { x: e.clientX, y: e.clientY };
+      if (prsti.size === 1) {
+        if (!premik && Math.hypot(zdaj.x - prej.x, zdaj.y - prej.y) < 5) return;
+        premik = true;
+        polje.classList.add('premikam');
+        this.pan.x += (zdaj.x - prej.x) / this.m;
+        this.pan.y += (zdaj.y - prej.y) / this.m;
+        prsti.set(e.pointerId, zdaj);
+        this._umeri();
+      } else if (prsti.size === 2) {
+        const [a, b] = [...prsti.entries()].map(([id, t]) => id === e.pointerId ? zdaj : t);
+        const [a0, b0] = [...prsti.values()];
+        const d0 = Math.hypot(a0.x - b0.x, a0.y - b0.y), d1 = Math.hypot(a.x - b.x, a.y - b.y);
+        prsti.set(e.pointerId, zdaj);
+        if (d0 > 10) {
+          const r = polje.getBoundingClientRect();
+          this.povecaj(this.zoom * d1 / d0, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+        }
+        premik = true;
+      }
+    });
+    const konecPrsta = e => {
+      if (!prsti.delete(e.pointerId)) return;
+      if (!prsti.size) { premik = false; polje.classList.remove('premikam'); this._shraniPogled(); }
+    };
+    polje.addEventListener('pointerup', konecPrsta);
+    polje.addEventListener('pointercancel', konecPrsta);
+    // kolešček / sled: premik; s Ctrl ali ščipom na sledilni ploščici: povečava okrog kazalca
+    polje.addEventListener('wheel', e => {
+      if (e.target.closest('.mv-knjiznica')) return;
+      e.preventDefault();
+      const r = polje.getBoundingClientRect();
+      if (e.ctrlKey || e.metaKey) this.povecaj(this.zoom * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      else { this.pan.x -= e.deltaX / this.m; this.pan.y -= e.deltaY / this.m; this._umeri(); }
+      clearTimeout(this._kolescek); this._kolescek = setTimeout(() => this._shraniPogled(), 300);
+    }, { passive: false });
+    $('#mv-manj').addEventListener('click', () => this.povecaj(this.zoom / 1.25));
+    $('#mv-vec').addEventListener('click', () => this.povecaj(this.zoom * 1.25));
+    $('#mv-odstotek').addEventListener('click', () => this.ponastaviPogled());
+    $('#mv-prilagodi').addEventListener('click', () => this.prilagodi());
     // izbrana ideja: Delete/Backspace jo izbriše, Tab doda povezano
     document.addEventListener('keydown', e => {
       if (!this.izbran || !Prevzem.jeOdprto('miselni')) return;
@@ -502,8 +560,9 @@ const Miselni = {
     // ob spremembi velikosti okna ideje ostanejo v polju
     new ResizeObserver(() => {
       if (!polje.clientWidth) return;            // skrito okno: nič ne premikaj
-      if (this.cel) { this._umeri(); return; }   // cel zaslon: le povečava, mesta ostanejo
-      this.vozlisca.forEach(v => this._el[v.id] && this._omeji(v, this._el[v.id]));
+      // ideje ostanejo na svojih mestih; če kaj ni vidno, se pogled pomanjša
+      this._umeri();
+      if (this._prost()) this.prilagodi(true);
       this.izrisCrt();
     }).observe(polje);
   },
@@ -531,21 +590,84 @@ const Miselni = {
     }
     // platno gre nad glavo in doke (kjer brskalnik celega zaslona ne zna, npr. iPad)
     document.body.classList.toggle('pripomocek-cel', this.cel || !!$('.pw.cel-zaslon'));
+    this.zoom = 1; this.pan = { x: 0, y: 0 };
     const g = $('#miselni-cel');
     g.textContent = this.cel ? '✕ Zapri cel zaslon' : 'Cel zaslon';
-    requestAnimationFrame(() => { this._umeri(); this.izrisCrt(); });
+    requestAnimationFrame(() => { this._umeri(); if (!this.cel) this.prilagodi(true); this.izrisCrt(); });
   },
 
+  /** Pogled: na celem zaslonu se vzorec najprej raztegne čez zaslon, nato velja tvoja povečava
+      in premik. Ideje imajo ves čas ista mesta, spreminja se le pogled. */
   _umeri() {
     const s = this.sloj(), p = this.polje();
-    if (!this.cel || !this._baza) { this.m = 1; this._o = { x: 0, y: 0 }; s.removeAttribute('style'); return; }
-    const m = this.m = Math.min(p.clientWidth / this._baza.w, p.clientHeight / this._baza.h);
-    // vzorec na sredini; prostor ob strani je uporaben (ideje lahko gredo tudi tja)
-    this._o = { x: (p.clientWidth / m - this._baza.w) / 2, y: (p.clientHeight / m - this._baza.h) / 2 };
-    Object.assign(s.style, {
-      width: this._baza.w + 'px', height: this._baza.h + 'px', left: '0px', top: '0px',
+    const W = p.clientWidth, H = p.clientHeight;
+    if (!W) return;
+    const b = this._baza || { w: W, h: H };
+    const prilagoditev = this._baza ? Math.min(W / b.w, H / b.h) : 1;
+    const m = this.m = prilagoditev * this.zoom;
+    this._o = { x: (W / m - b.w) / 2 + this.pan.x, y: (H / m - b.h) / 2 + this.pan.y };
+    if (Math.abs(m - 1) < 1e-6 && Math.abs(this._o.x) < .5 && Math.abs(this._o.y) < .5) {
+      this.m = 1; this._o = { x: 0, y: 0 }; s.removeAttribute('style');
+    } else Object.assign(s.style, {
+      width: b.w + 'px', height: b.h + 'px', left: '0px', top: '0px',
       transform: `scale(${m}) translate(${this._o.x}px, ${this._o.y}px)`,
     });
+    const o = $('#mv-odstotek');
+    if (o) { o.textContent = Math.round(this.zoom * 100) + ' %'; o.title = 'Nazaj na 100 %'; }
+  },
+
+  /** Povečava okrog točke (sx, sy) v polju; brez točke okrog sredine. */
+  povecaj(nov, sx, sy) {
+    const p = this.polje();
+    if (sx === undefined) { sx = p.clientWidth / 2; sy = p.clientHeight / 2; }
+    const x = sx / this.m - this._o.x, y = sy / this.m - this._o.y;    // točka vzorca pod kazalcem
+    this.zoom = Math.min(4, Math.max(0.25, nov));
+    if (Math.abs(this.zoom - 1) < 0.04) this.zoom = 1;
+    this._umeri();
+    // ista točka vzorca ostane pod kazalcem
+    this.pan.x += (sx / this.m - x) - this._o.x;
+    this.pan.y += (sy / this.m - y) - this._o.y;
+    this._umeri();
+    this._shraniPogled();
+  },
+
+  ponastaviPogled() {
+    this.zoom = 1; this.pan = { x: 0, y: 0 };
+    this._umeri();
+    this.izrisCrt(); this._shraniPogled();
+  },
+
+  /** Pokaži cel vzorec: povečava in premik tako, da so vse ideje vidne. */
+  prilagodi(samoCeNiVidno = false) {
+    const p = this.polje(), W = p.clientWidth, H = p.clientHeight;
+    const ids = this.vozlisca.filter(v => this._el[v.id]);
+    if (!W || !ids.length) { if (!samoCeNiVidno) this.ponastaviPogled(); return; }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    ids.forEach(v => {
+      const el = this._el[v.id];
+      x0 = Math.min(x0, v.x); y0 = Math.min(y0, v.y);
+      x1 = Math.max(x1, v.x + el.offsetWidth); y1 = Math.max(y1, v.y + el.offsetHeight);
+    });
+    const mn = this._min();
+    if (samoCeNiVidno && x0 >= mn.x && y0 >= mn.y && x1 <= this._w() && y1 <= this._h()) return;
+    const rob = 30;
+    const b = this._baza || { w: W, h: H };
+    const prilagoditev = this._baza ? Math.min(W / b.w, H / b.h) : 1;
+    const spodaj = 46;                               // prostor za gumbe povečave
+    const m = Math.min(W / (x1 - x0 + 2 * rob), (H - spodaj) / (y1 - y0 + 2 * rob), 2.5 * prilagoditev);
+    this.zoom = m / prilagoditev;
+    // središče vzorca na sredino polja
+    this.pan = { x: 0, y: 0 };
+    this._umeri();
+    this.pan.x = (W / m) / 2 - (x0 + x1) / 2 - this._o.x;
+    this.pan.y = ((H - spodaj) / m) / 2 - (y0 + y1) / 2 - this._o.y;
+    this._umeri();
+    this._shraniPogled();
+  },
+
+  _shraniPogled() {
+    if (this.cel) return;                          // cel zaslon začne vsakič s celim vzorcem
+    Shramba.pisi('miselniPogled', { zoom: this.zoom, pan: this.pan });
   },
 
   /* ---------------- shranjeni vzorci ---------------- */
@@ -606,7 +728,7 @@ const Miselni = {
     this.izris();
     // vzorec, narejen na večjem zaslonu, gre v vidno polje
     requestAnimationFrame(() => {
-      if (!this.cel) this.vozlisca.forEach(v => this._el[v.id] && this._omeji(v, this._el[v.id]));
+      this.prilagodi(true);
       this.izrisCrt(); this.shrani();
     });
   },
