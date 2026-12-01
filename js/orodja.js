@@ -95,7 +95,13 @@ Platno.registriraj('anketa', {
 
 /* ==================================================================== *
  * MISELNI VZOREC
- * Vozlišča + povezave. Vlečenje, urejanje besedila, barve.
+ * Brez posebnih načinov, vse z roko:
+ *  · dvoklik (dvojni dotik) na prazno → nova ideja, takoj pišeš
+ *  · klik na idejo → pišeš · povleci idejo → premik
+ *  · povleci modri krogec ● z ideje na drugo idejo → povezava;
+ *    spusti na prazno → nova povezana ideja; klik na krogec → nova ideja ob njej
+ *  · Tab med pisanjem → nova povezana ideja, Enter → konec
+ *  · klik na črto → povezava izbrisana · prazna ideja izgine sama
  * ==================================================================== */
 const BARVE_VOZLISC = ['#2266FF', '#55A51C', '#E09900', '#E23B26', '#7A4FBF', '#0FA3A3', '#C2185B'];
 
@@ -103,24 +109,75 @@ const Miselni = {
   vozlisca: Shramba.beri('miselniVozlisca', []),   // [{id,x,y,besedilo,barva}]
   povezave: Shramba.beri('miselniPovezave', []),   // [[id1,id2]]
   izbran: null,
-  povezujem: null,
+  _el: {},                                         // id → element vozlišča
 
   shrani() {
     Shramba.pisi('miselniVozlisca', this.vozlisca);
     Shramba.pisi('miselniPovezave', this.povezave);
   },
 
-  dodaj(besedilo = 'Nova ideja', sredisce = false) {
-    const p = $('#miselni-polje');
+  polje() { return $('#miselni-polje'); },
+
+  /** Nova ideja na (x, y) = sredina ideje v koordinatah polja. */
+  dodajNa(x, y, { od = null, pisi = true } = {}) {
     const st = this.vozlisca.length;
-    this.vozlisca.push({
-      id: novId(),
-      x: sredisce ? p.clientWidth / 2 - 70 : 40 + (st % 6) * 120 + Math.random() * 30,
-      y: sredisce ? p.clientHeight / 2 - 26 : 40 + Math.floor(st / 6) * 96 + Math.random() * 20,
-      besedilo,
-      barva: BARVE_VOZLISC[st % BARVE_VOZLISC.length],
-    });
-    this.shrani(); this.izris();
+    const v = { id: novId(), x: 0, y: 0, besedilo: '',
+      barva: od ? this.vozlisca.find(z => z.id === od)?.barva || BARVE_VOZLISC[0] : BARVE_VOZLISC[st % BARVE_VOZLISC.length] };
+    this.vozlisca.push(v);
+    if (od) this.povezave.push([od, v.id]);
+    this.izris();
+    const el = this._el[v.id];
+    v.x = x - el.offsetWidth / 2; v.y = y - el.offsetHeight / 2;
+    this._omeji(v, el);
+    this.izrisCrt();
+    this.shrani();
+    if (pisi) this.uredi(v.id, true);
+    return v;
+  },
+
+  /** Gumb »Dodaj idejo«: ob izbrani ideji, sicer na sredino ali na prosto. */
+  dodaj() {
+    if (this.izbran && this.vozlisca.some(v => v.id === this.izbran)) return this.dodajOtroka(this.izbran);
+    const p = this.polje();
+    if (!this.vozlisca.length) return this.dodajNa(p.clientWidth / 2, p.clientHeight / 2);
+    // prvo prosto mesto v mreži
+    for (let vr = 0; vr < 8; vr++) for (let st = 0; st < 8; st++) {
+      const x = 90 + st * 170, y = 50 + vr * 90;
+      if (x > p.clientWidth - 60 || y > p.clientHeight - 30) continue;
+      if (!this._zasedeno(x, y)) return this.dodajNa(x, y);
+    }
+    return this.dodajNa(p.clientWidth / 2 + (Math.random() - .5) * 80, p.clientHeight / 2 + (Math.random() - .5) * 60);
+  },
+
+  /** Nova ideja, povezana s starševsko, na prosto mesto okoli nje. */
+  dodajOtroka(id) {
+    const v = this.vozlisca.find(z => z.id === id), el = this._el[id];
+    if (!v || !el) return;
+    const cx = v.x + el.offsetWidth / 2, cy = v.y + el.offsetHeight / 2;
+    const r = Math.max(170, el.offsetWidth + 50);
+    // kot proč od drugih povezav, da se veje ne križajo
+    const sosedje = this.povezave.filter(p => p.includes(id)).map(p => p[0] === id ? p[1] : p[0]);
+    const koti = [0, 45, -45, 90, -90, 135, -135, 180, 22, -22, 67, -67, 112, -112, 157, -157];
+    for (const k of koti) {
+      const rad = k * Math.PI / 180, x = cx + Math.cos(rad) * r, y = cy + Math.sin(rad) * r * .62;
+      const p = this.polje();
+      if (x < 60 || y < 26 || x > p.clientWidth - 60 || y > p.clientHeight - 26) continue;
+      if (!this._zasedeno(x, y) && !sosedje.some(s => this._blizu(s, x, y))) return this.dodajNa(x, y, { od: id });
+    }
+    return this.dodajNa(cx + r * .7, cy + 70, { od: id });
+  },
+
+  _zasedeno(x, y) { return this.vozlisca.some(v => this._blizu(v.id, x, y)); },
+  _blizu(id, x, y) {
+    const v = this.vozlisca.find(z => z.id === id), el = this._el[id];
+    if (!v || !el) return false;
+    return Math.abs(v.x + el.offsetWidth / 2 - x) < el.offsetWidth / 2 + 70 && Math.abs(v.y + el.offsetHeight / 2 - y) < el.offsetHeight / 2 + 30;
+  },
+  _omeji(v, el) {
+    const p = this.polje();
+    v.x = Math.round(Math.min(Math.max(0, v.x), Math.max(0, p.clientWidth - el.offsetWidth)));
+    v.y = Math.round(Math.min(Math.max(0, v.y), Math.max(0, p.clientHeight - el.offsetHeight)));
+    el.style.left = v.x + 'px'; el.style.top = v.y + 'px';
   },
 
   odstrani(id) {
@@ -130,125 +187,265 @@ const Miselni = {
     this.shrani(); this.izris();
   },
 
-  preklopiPovezavo(a, b) {
-    const i = this.povezave.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
-    if (i >= 0) this.povezave.splice(i, 1);
-    else this.povezave.push([a, b]);
-    this.shrani(); this.izris();
+  povezi(a, b) {
+    if (a === b) return;
+    if (this.povezave.some(([x, y]) => (x === a && y === b) || (x === b && y === a))) {
+      obvesti('Ideji sta že povezani. Klik na črto povezavo izbriše.'); return;
+    }
+    this.povezave.push([a, b]);
+    this.shrani(); this.izrisCrt(); this._znacka();
+  },
+
+  odstraniPovezavo(i) {
+    this.povezave.splice(i, 1);
+    this.shrani(); this.izrisCrt(); this._znacka();
   },
 
   pocisti() {
+    if (this.vozlisca.length && !confirm('Izbrišem cel miselni vzorec?')) return;
     this.vozlisca = []; this.povezave = []; this.izbran = null;
     this.shrani(); this.izris();
-    obvesti('Miselni vzorec počiščen.');
+  },
+
+  izberi(id) {
+    this.izbran = id;
+    Object.entries(this._el).forEach(([k, el]) => el.classList.toggle('izbran', k === id));
+  },
+
+  /** Urejanje besedila ideje; nova (prazna) ideja izgine, če ostane prazna. */
+  uredi(id, oznaciVse = false) {
+    const el = this._el[id], v = this.vozlisca.find(z => z.id === id);
+    if (!el || !v) return;
+    this.izberi(id);
+    const bes = el.querySelector('.mv-besedilo');
+    el.classList.add('pisem');
+    bes.contentEditable = 'true';
+    bes.focus();
+    const r = document.createRange();
+    r.selectNodeContents(bes);
+    if (!oznaciVse) r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  },
+
+  _koncajUrejanje(el, v) {
+    const bes = el.querySelector('.mv-besedilo');
+    if (bes.contentEditable !== 'true') return;
+    bes.contentEditable = 'false';
+    el.classList.remove('pisem');
+    v.besedilo = bes.innerText.trim();
+    if (!v.besedilo) {
+      // prazna ideja izgine; brez ponovnega izrisa, da klik na drugo idejo deluje
+      this.vozlisca = this.vozlisca.filter(z => z.id !== v.id);
+      this.povezave = this.povezave.filter(([a, b]) => a !== v.id && b !== v.id);
+      if (this.izbran === v.id) this.izbran = null;
+      el.remove(); delete this._el[v.id];
+      this.shrani(); this.izrisCrt(); this._znacka();
+      return;
+    }
+    bes.textContent = v.besedilo;
+    this.shrani(); this.izrisCrt();
+  },
+
+  _znacka() {
+    $('#miselni-znacka').textContent = `${this.vozlisca.length} idej · ${this.povezave.length} povezav`;
   },
 
   izris() {
-    const polje = $('#miselni-polje');
-    const crte = $('#miselni-crte');
-
-    // povezave najprej, da so pod vozlišči
-    crte.innerHTML = this.povezave.map(([a, b]) => {
-      const va = this.vozlisca.find(v => v.id === a);
-      const vb = this.vozlisca.find(v => v.id === b);
-      if (!va || !vb) return '';
-      return `<line x1="${va.x + 70}" y1="${va.y + 26}" x2="${vb.x + 70}" y2="${vb.y + 26}"
-                    stroke="rgba(35,38,47,.28)" stroke-width="2.5" stroke-linecap="round"/>`;
-    }).join('');
-
+    const polje = this.polje();
     polje.querySelectorAll('.mv-vozlisce').forEach(e => e.remove());
+    this._el = {};
 
     this.vozlisca.forEach(v => {
       const el = document.createElement('div');
-      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '')
-                   + (this.povezujem === v.id ? ' povezujem' : '');
+      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '');
       el.dataset.id = v.id;
       el.style.cssText = `left:${v.x}px; top:${v.y}px; --vb:${v.barva}`;
       el.innerHTML = `
-        <span class="mv-besedilo" contenteditable="true" spellcheck="false">${ubezi(v.besedilo)}</span>
-        <button class="mv-brisi" aria-label="Izbriši vozlišče">×</button>`;
+        <span class="mv-besedilo" spellcheck="false" data-prazno="Napiši idejo">${ubezi(v.besedilo)}</span>
+        <button class="mv-brisi" title="Izbriši idejo" aria-label="Izbriši idejo">×</button>
+        <span class="mv-rocaj" title="Povleci do druge ideje (ali klikni za novo)" aria-hidden="true"></span>`;
       polje.appendChild(el);
+      this._el[v.id] = el;
 
       const bes = el.querySelector('.mv-besedilo');
-      bes.addEventListener('input', () => {
-        v.besedilo = bes.textContent; this.shrani();
-      });
+      bes.addEventListener('input', () => { v.besedilo = bes.innerText; this.shrani(); this.izrisCrt(); });
       bes.addEventListener('keydown', e => {
-        if (e.key === 'Enter') { e.preventDefault(); bes.blur(); }
+        e.stopPropagation();          // tipke med pisanjem ne smejo sprožiti bližnjic za izbrano idejo
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); bes.blur(); }
+        else if (e.key === 'Escape') { e.preventDefault(); bes.blur(); }
+        else if (e.key === 'Tab') {
+          e.preventDefault();
+          const prazna = !bes.innerText.trim();
+          bes.blur();
+          if (!prazna) this.dodajOtroka(v.id);
+        }
       });
+      bes.addEventListener('blur', () => this._koncajUrejanje(el, v));
 
-      el.querySelector('.mv-brisi').addEventListener('click', e => {
-        e.stopPropagation(); this.odstrani(v.id);
-      });
+      el.querySelector('.mv-brisi').addEventListener('click', e => { e.stopPropagation(); this.odstrani(v.id); });
+      el.querySelector('.mv-brisi').addEventListener('pointerdown', e => e.stopPropagation());
 
       this._vlecenje(el, v);
+      this._povezovanje(el, v);
     });
 
-    $('#miselni-znacka').textContent =
-      `${this.vozlisca.length} vozlišč · ${this.povezave.length} povezav`;
-    $('#miselni-namig').textContent = this.povezujem
-      ? 'Klikni drugo vozlišče, da ju povežeš (ali isto, da prekličeš).'
-      : 'Vleci za premik · klikni besedilo za urejanje · „Poveži" za črto med dvema.';
+    this.izrisCrt();
+    this._znacka();
   },
 
+  /** Vleci idejo za premik; klik brez premika = pisanje. */
   _vlecenje(el, v) {
     let zx = 0, zy = 0, sx = 0, sy = 0, vlecem = false, premaknil = false;
 
     el.addEventListener('pointerdown', e => {
-      if (e.target.closest('.mv-brisi')) return;
-      if (e.target.closest('.mv-besedilo') && document.activeElement === e.target) return;
+      if (e.button > 0 || e.target.closest('.mv-brisi, .mv-rocaj')) return;
+      if (el.classList.contains('pisem') && e.target.closest('.mv-besedilo')) return;   // premik kazalke v besedilu
+      e.preventDefault();
       vlecem = true; premaknil = false;
       el.setPointerCapture(e.pointerId);
       zx = e.clientX; zy = e.clientY; sx = v.x; sy = v.y;
+      this.izberi(v.id);
     });
 
     el.addEventListener('pointermove', e => {
       if (!vlecem) return;
       const dx = e.clientX - zx, dy = e.clientY - zy;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) premaknil = true;
-      const p = $('#miselni-polje');
-      v.x = Math.min(Math.max(0, sx + dx), p.clientWidth - 150);
-      v.y = Math.min(Math.max(0, sy + dy), p.clientHeight - 54);
-      el.style.left = v.x + 'px'; el.style.top = v.y + 'px';
+      if (!premaknil && Math.hypot(dx, dy) < 5) return;
+      premaknil = true;
+      el.classList.add('vlecem');
+      v.x = sx + dx; v.y = sy + dy;
+      this._omeji(v, el);
       this.izrisCrt();
     });
 
     const konec = e => {
       if (!vlecem) return;
       vlecem = false;
+      el.classList.remove('vlecem');
       try { el.releasePointerCapture(e.pointerId); } catch (_) {}
       if (premaknil) { this.shrani(); return; }
-
-      // klik brez premika: izbira ali povezovanje
-      if (this.povezujem && this.povezujem !== v.id) {
-        this.preklopiPovezavo(this.povezujem, v.id);
-        this.povezujem = null;
-      } else if (this.povezujem === v.id) {
-        this.povezujem = null;
-      } else {
-        this.izbran = this.izbran === v.id ? null : v.id;
-      }
-      this.izris();
+      if (e.type === 'pointerup') this.uredi(v.id);
     };
     el.addEventListener('pointerup', konec);
     el.addEventListener('pointercancel', konec);
   },
 
-  /** Samo črte — med vlečenjem, da ne rišemo vsega znova. */
+  /** Krogec ●: povleci na drugo idejo (povezava) ali na prazno (nova povezana ideja). */
+  _povezovanje(el, v) {
+    const rocaj = el.querySelector('.mv-rocaj');
+    let aktivno = false, zx = 0, zy = 0, premaknil = false, cilj = null;
+
+    const tocka = e => {
+      const r = this.polje().getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const ciljPod = e => {
+      const pod = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('mv-vozlisce'));
+      return pod && pod !== el ? pod : null;
+    };
+
+    rocaj.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      if (document.activeElement?.isContentEditable) document.activeElement.blur();
+      aktivno = true; premaknil = false;
+      zx = e.clientX; zy = e.clientY;
+      rocaj.setPointerCapture(e.pointerId);
+      this.izberi(v.id);
+    });
+
+    rocaj.addEventListener('pointermove', e => {
+      if (!aktivno) return;
+      if (!premaknil && Math.hypot(e.clientX - zx, e.clientY - zy) < 6) return;
+      premaknil = true;
+      this.polje().classList.add('povezujem');
+      const novCilj = ciljPod(e);
+      if (novCilj !== cilj) { cilj?.classList.remove('cilj'); cilj = novCilj; cilj?.classList.add('cilj'); }
+      const t = tocka(e);
+      const k = this._sredina(v.id);
+      const tc = cilj ? this._sredina(cilj.dataset.id) : t;
+      let l = $('#miselni-crte .mv-zacasna');
+      if (!l) {
+        $('#miselni-crte').insertAdjacentHTML('beforeend', '<line class="mv-zacasna"/>');
+        l = $('#miselni-crte .mv-zacasna');
+      }
+      l.setAttribute('x1', k.x); l.setAttribute('y1', k.y);
+      l.setAttribute('x2', tc.x); l.setAttribute('y2', tc.y);
+      l.style.stroke = v.barva;
+    });
+
+    const konec = e => {
+      if (!aktivno) return;
+      aktivno = false;
+      try { rocaj.releasePointerCapture(e.pointerId); } catch (_) {}
+      this.polje().classList.remove('povezujem');
+      $('#miselni-crte .mv-zacasna')?.remove();
+      const c = cilj; cilj?.classList.remove('cilj'); cilj = null;
+      if (e.type !== 'pointerup') return;
+      if (!premaknil) { this.dodajOtroka(v.id); return; }       // klik na krogec
+      const nad = c || ciljPod(e);
+      if (nad) { this.povezi(v.id, nad.dataset.id); return; }
+      const t = tocka(e), p = this.polje();
+      if (t.x < 0 || t.y < 0 || t.x > p.clientWidth || t.y > p.clientHeight) return;
+      this.dodajNa(t.x, t.y, { od: v.id });
+    };
+    rocaj.addEventListener('pointerup', konec);
+    rocaj.addEventListener('pointercancel', konec);
+  },
+
+  _sredina(id) {
+    const v = this.vozlisca.find(z => z.id === id), el = this._el[id];
+    if (!v || !el) return { x: 0, y: 0 };
+    return { x: v.x + el.offsetWidth / 2, y: v.y + el.offsetHeight / 2 };
+  },
+
+  /** Črte: vidna in široka nevidna (za klik), da jo zlahka zadeneš. */
   izrisCrt() {
-    $('#miselni-crte').innerHTML = this.povezave.map(([a, b]) => {
-      const va = this.vozlisca.find(v => v.id === a);
-      const vb = this.vozlisca.find(v => v.id === b);
-      if (!va || !vb) return '';
-      return `<line x1="${va.x + 70}" y1="${va.y + 26}" x2="${vb.x + 70}" y2="${vb.y + 26}"
-                    stroke="rgba(35,38,47,.28)" stroke-width="2.5" stroke-linecap="round"/>`;
+    const svg = $('#miselni-crte');
+    if (!svg) return;
+    svg.innerHTML = this.povezave.map(([a, b], i) => {
+      if (!this._el[a] || !this._el[b]) return '';
+      const p = this._sredina(a), q = this._sredina(b);
+      const barva = this.vozlisca.find(z => z.id === a)?.barva || '#999';
+      return `<g class="mv-povezava" data-i="${i}">
+        <title>Klikni, da povezavo izbrišeš</title>
+        <line class="mv-crta-klik" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>
+        <line class="mv-crta" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" style="--vb:${barva}"/></g>`;
     }).join('');
   },
 
-  zacniPovezovanje() {
-    if (!this.izbran) { obvesti('Najprej klikni vozlišče, ki ga želiš povezati.'); return; }
-    this.povezujem = this.izbran;
-    this.izbran = null;
-    this.izris();
+  /** Polje: dvoklik ali dvojni dotik na prazno = nova ideja; klik na črto = brisanje. */
+  poveziPolje() {
+    const polje = this.polje();
+    let zadnji = { t: 0, x: 0, y: 0 };
+    polje.addEventListener('pointerdown', e => {
+      const crta = e.target.closest?.('.mv-povezava');
+      if (crta) { e.preventDefault(); this.odstraniPovezavo(+crta.dataset.i); obvesti('Povezava izbrisana.'); return; }
+      if (e.target !== polje && e.target.id !== 'miselni-crte') return;
+      if (document.activeElement?.isContentEditable) document.activeElement.blur();
+      this.izberi(null);
+      const r = polje.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+      const zdaj = Date.now();
+      if (zdaj - zadnji.t < 400 && Math.hypot(x - zadnji.x, y - zadnji.y) < 30) {
+        e.preventDefault();
+        zadnji.t = 0;
+        this.dodajNa(x, y);
+        return;
+      }
+      zadnji = { t: zdaj, x, y };
+    });
+    // izbrana ideja: Delete/Backspace jo izbriše, Tab doda povezano
+    document.addEventListener('keydown', e => {
+      if (!this.izbran || !Prevzem.jeOdprto('miselni')) return;
+      if (e.target.matches?.('input, textarea, [contenteditable="true"]')) return;
+      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.odstrani(this.izbran); }
+      else if (e.key === 'Tab') { e.preventDefault(); this.dodajOtroka(this.izbran); }
+      else if (e.key === 'Enter') { e.preventDefault(); this.uredi(this.izbran); }
+    });
+    // ob spremembi velikosti okna ideje ostanejo v polju
+    new ResizeObserver(() => {
+      if (!polje.clientWidth) return;            // skrito okno: nič ne premikaj
+      this.vozlisca.forEach(v => this._el[v.id] && this._omeji(v, this._el[v.id]));
+      this.izrisCrt();
+    }).observe(polje);
   },
 };

@@ -205,14 +205,9 @@ function poveziOrodja() {
   });
 
   // miselni vzorec
-  $('#miselni-dodaj').addEventListener('click', () => Miselni.dodaj('Nova ideja', Miselni.vozlisca.length === 0));
-  $('#miselni-povezi').addEventListener('click', () => Miselni.zacniPovezovanje());
+  $('#miselni-dodaj').addEventListener('click', () => Miselni.dodaj());
   $('#miselni-pocisti').addEventListener('click', () => Miselni.pocisti());
-  // klik na prazno polje razveljavi izbiro
-  $('#miselni-polje').addEventListener('pointerdown', e => {
-    if (e.target.id !== 'miselni-polje' && e.target.id !== 'miselni-crte') return;
-    Miselni.izbran = null; Miselni.povezujem = null; Miselni.izris();
-  });
+  Miselni.poveziPolje();
 }
 
 /** Premikanje izbirnika junakov; dovoljen je tudi odmik navzgor. */

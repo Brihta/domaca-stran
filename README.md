@@ -18,7 +18,7 @@ v slovenščini in prilagojeno naši šoli.
 | **Pustolovščina** | učenci zbirajo točke in razvijajo svojega junaka |
 | **Besedilo** | navodila za uro: barve, marker, čez cel zaslon (pisava sama zapolni zaslon), shranjena besedila za ponovno uporabo |
 | **Slika, Anketa** | lebdijo na platnu, premakljivi in raztegljivi |
-| **Miselni vzorec** | vozlišča in povezave |
+| **Miselni vzorec** | dvoklik = nova ideja, povleci ● na drugo idejo = povezava, Tab = naslednja ideja, klik na črto = brisanje |
 
 Zgoraj sta ves čas ura in **šolski zvonec**: zaslon sam ve, katera ura teče
 in koliko je še do odmora.
