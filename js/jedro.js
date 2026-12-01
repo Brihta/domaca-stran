@@ -11,16 +11,13 @@
 const IKONE = {
   domov:    '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/>',
   skupine:  '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.3 2.7-5 6-5s6 1.7 6 5"/><path d="M15.5 20c0-2.3 1.6-3.6 4-3.6"/>',
-  semafor:  '<rect x="8" y="2" width="8" height="20" rx="4"/><circle cx="12" cy="7" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="17" r="1.6"/>',
   casovnik: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9 2h6"/>',
-  kocka:    '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.4"/><circle cx="15.5" cy="15.5" r="1.4"/><circle cx="12" cy="12" r="1.4"/>',
   besedilo: '<path d="M4 6V4h16v2"/><path d="M12 4v16"/><path d="M9 20h6"/>',
   kopiraj:  '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>',
   zreb:     '<path d="M3 12a9 9 0 1 0 9-9"/><path d="M12 3v9l6 4"/>',
   slika:    '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
   ozadje:   '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 14l4-4 4 4"/><path d="M14 12l3-3 4 4"/>',
   anketa:   '<path d="M5 20V10"/><path d="M12 20V4"/><path d="M19 20v-7"/>',
-  ladjice:  '<path d="M3 16h18l-2.5 4h-13z"/><path d="M12 3v11"/><path d="M12 4l6 8h-6"/><path d="M11 6l-5 6h5"/>',
   quest:    '<path d="M12 3l2.6 5.3 5.9.9-4.2 4.1 1 5.8-5.3-2.8-5.3 2.8 1-5.8-4.2-4.1 5.9-.9z"/>',
   miselni:  '<circle cx="12" cy="5" r="2.6"/><circle cx="5" cy="18" r="2.6"/><circle cx="19" cy="18" r="2.6"/><path d="M12 7.6 6.6 15.8"/><path d="M12 7.6l5.4 8.2"/><path d="M7.6 18h8.8"/>',
   vec:      '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
@@ -37,13 +34,15 @@ const IKONE = {
   poslji:   '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
   trakci:   '<rect x="3" y="11" width="11" height="7" rx="1"/><rect x="14" y="11" width="7" height="7" rx="1"/><path d="M3 8q0-2 2-2h5q2 0 2-2q0 2 2 2h5q2 0 2 2"/>',
   sponka:   '<path d="M21 11.5 12.5 20a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L10.2 17.7a1.7 1.7 0 0 1-2.4-2.4L15.5 7.6"/>',
-  evio:     '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18"/><path d="M8 3v4M16 3v4"/><path d="m9 15.5 2 2 4-4"/>',
   pospravi: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/>',
   zvok:     '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>',
   tiho:     '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>',
   seznam:   '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
   premik:   '<path d="M12 3v18M3 12h18"/><path d="m9 6 3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>',
   sredina:  '<circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>',
+  marker:   '<path d="m9 11 6-6 4 4-6 6"/><path d="M9 11l-3 3v3h3l3-3"/><path d="M4 21h16"/>',
+  radirka:  '<path d="m7 21-4-4 10-10 7 7-7 7z"/><path d="M8 12l7 7"/><path d="M13 21h8"/>',
+  zaznamek: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   mesaj:    '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
 };
 function ikona(ime, atrib = '') {
@@ -197,7 +196,6 @@ const Stanje = {
   velikost: Shramba.beri('velikost', 4),
   stSkupin: Shramba.beri('stSkupin', null),       // izbrano število skupin; sicer velja velikost
   ozadje:   Shramba.beri('ozadje', OZADJE_PRIVZETO),
-  semafor:  null,                                 // 'rdeca'|'rumena'|'zelena'|null
   platno:   Shramba.beri('platno', []),
 };
 
@@ -433,6 +431,8 @@ const Platno = {
     el.classList.toggle('cel-zaslon', cel);
     // platno je svoj sloj pod glavo in doki — med celim zaslonom gre nad njih
     document.body.classList.toggle('pripomocek-cel', !!$('.pw.cel-zaslon'));
+    const z = Stanje.platno.find(p => p.el === el);
+    if (z) this.tipi[z.tip].obCelZaslon?.(z, cel);
     const b = el.querySelector('.pw-gumb.cel');
     if (!b) return;
     b.innerHTML = ikona(cel ? 'okno' : 'celzaslon');
@@ -452,6 +452,8 @@ const Platno = {
   },
 
   obnoviVse() {
+    // ukinjeni pripomočki (npr. kocka) iz starega stanja odpadejo
+    Stanje.platno = Stanje.platno.filter(z => this.tipi[z.tip]);
     Stanje.platno.forEach(z => this._ustvari(z));
   },
 };
@@ -559,12 +561,12 @@ const Okna = {
  * ------------------------------------------------------------------ */
 const Prevzem = {
   geo: Shramba.beri('prevzemGeo', {}),        // { skupine:{x,y,w,h,cel}, … }
-  odprti: Shramba.beri('odprtaOkna', []),     // vrstni red = kdo je bil zadnji na vrhu
+  odprti: Shramba.beri('odprtaOkna', []).filter(i => i !== 'semafor'),   // vrstni red = kdo je bil zadnji na vrhu
   pripravljeni: new Set(),
 
   /** Privzete velikosti — vsako orodje dobi, kar potrebuje, ne cel zaslon. */
   VELIKOSTI: {
-    skupine: [760, 480], zreb: [780, 520], semafor: [270, 470], casovnik: [380, 270],
+    skupine: [760, 480], zreb: [780, 520], casovnik: [380, 270],
     miselni: [720, 480], quest: [980, 620],
   },
   /** Orodja, ki se privzeto odprejo čez ves prostor — rabijo ga. */

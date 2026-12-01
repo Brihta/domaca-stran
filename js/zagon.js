@@ -139,7 +139,6 @@ function poveziPlosco() {
 function poveziDok() {
   $$('.orodje[data-okno]').forEach(b => b.addEventListener('click', () => {
     const ime = b.dataset.okno;
-    if (ime === 'semafor' && Stanje.semafor === null) Semafor.nastavi('zelena');
     Prevzem.odpri(ime);
   }));
   $$('.orodje[data-dodaj]').forEach(b => b.addEventListener('click', () => Platno.dodaj(b.dataset.dodaj)));
@@ -161,20 +160,6 @@ function poveziDok() {
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') razpri(false); });
 
-  // Evio ne dovoli prikaza znotraj druge strani (X-Frame-Options: SAMEORIGIN),
-  // zato se na računalniku odpre v majhnem ločenem oknu ob strani, ki ga lahko
-  // premikaš in mu spreminjaš velikost. Vedno isto okno ("evio"). Na telefonu
-  // oken ni — tam ostane navaden zavihek.
-  $('#evio').addEventListener('click', e => {
-    if (matchMedia('(max-width:600px), (pointer:coarse) and (hover:none)').matches) return;
-    const w = Math.min(1100, Math.round(screen.availWidth * 0.55));
-    const h = Math.round(screen.availHeight * 0.85);
-    const levo = (screen.availLeft || 0) + screen.availWidth - w - 20;
-    const zgoraj = (screen.availTop || 0) + Math.round((screen.availHeight - h) / 2);
-    const okno = window.open(e.currentTarget.href, 'evio', `popup,width=${w},height=${h},left=${levo},top=${zgoraj}`);
-    if (okno) { e.preventDefault(); okno.focus(); }
-  });
-
   $('#pospravi').addEventListener('click', () => {
     if (!Prevzem.odprti.length && !Stanje.platno.length) { obvesti('Ni odprtih orodij.'); return; }
     if (!confirm('Zaprem vsa orodja? Besedila, slike in ankete na platnu bodo odstranjeni.')) return;
@@ -182,11 +167,7 @@ function poveziDok() {
   });
 }
 
-function poveziSemaforInCasovnik() {
-  $$('#prevzem-semafor .veliki-luc').forEach(l =>
-    l.addEventListener('click', () => Semafor.nastavi(l.dataset.barva)));
-  $('#semafor-ugasni').addEventListener('click', () => { Semafor.ugasni(); Prevzem.zapri('semafor'); });
-
+function poveziCasovnik() {
   $$('#cas-minute .zeton').forEach(z =>
     z.addEventListener('click', () => Casovnik.nastavi(+z.dataset.min)));
   $('#cas-igraj').addEventListener('click', () => Casovnik.preklopi());
@@ -342,7 +323,6 @@ function zagon() {
   izrisiTeme();
   izrisiPozdrav();
 
-  Semafor.izris();
   Skupine.izris();
   Miselni.izris();
   Pustolovscina.preseli();
@@ -352,7 +332,7 @@ function zagon() {
 
   poveziPlosco();
   poveziDok();
-  poveziSemaforInCasovnik();
+  poveziCasovnik();
   poveziSkupine();
   Zreb.povezi();
   poveziOrodja();

@@ -13,11 +13,11 @@ v slovenščini in prilagojeno naši šoli.
 |---|---|
 | **Skupine** | razdeli razred v pare, trojke ali ekipe |
 | **Žreb** | izbere učenca; z možnostjo, da vsak pride na vrsto enkrat na krog |
-| **Semafor** | rdeča tišina · rumena šepetanje · zelena pogovor dovoljen |
 | **Časovnik** | odštevanje za nalogo, z zvokom ob koncu |
 | **Urnik** | ure so že iz šolskega zvonca, vpišeš le predmet |
 | **Pustolovščina** | učenci zbirajo točke in razvijajo svojega junaka |
-| **Besedilo, Slika, Kocka, Anketa** | lebdijo na platnu, premakljivi in raztegljivi |
+| **Besedilo** | navodila za uro: barve, marker, čez cel zaslon (pisava sama zapolni zaslon), shranjena besedila za ponovno uporabo |
+| **Slika, Anketa** | lebdijo na platnu, premakljivi in raztegljivi |
 | **Miselni vzorec** | vozlišča in povezave |
 
 Zgoraj sta ves čas ura in **šolski zvonec**: zaslon sam ve, katera ura teče
@@ -57,7 +57,7 @@ skupine.html    razporejevalnik skupin
 css/zaslon.css
 js/jedro.js         stanje, shramba, šolski zvonec, ogrodje oken
 js/skupine.js       razporejanje
-js/pripomocki.js    semafor, časovnik, žreb, besedilo, kocka, slika
+js/pripomocki.js    časovnik, besedilo (in shranjena besedila), slika
 js/orodja.js        urnik, anketa, miselni vzorec
 js/pustolovscina.js točke in junaki
 js/razredi.js       šifrirani seznami
