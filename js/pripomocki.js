@@ -102,7 +102,7 @@ const MARKER = '#FFE45C';
 function ocistiBesedilo(html) {
   const t = document.createElement('template');
   t.innerHTML = String(html || '');
-  const DOVOLJENE = new Set(['B', 'STRONG', 'U', 'SPAN', 'FONT', 'DIV', 'P', 'BR']);
+  const DOVOLJENE = new Set(['B', 'STRONG', 'U', 'SPAN', 'FONT', 'DIV', 'P', 'BR', 'UL', 'OL', 'LI']);
   const SLOGI = ['color', 'background-color', 'text-decoration', 'text-decoration-line'];
   const obdelaj = el => {
     [...el.children].forEach(c => {
@@ -187,10 +187,13 @@ Platno.registriraj('besedilo', {
           `<button class="bes-barva" data-barva="${b}" style="--b:${b}" title="${ime} (označi besedilo)" aria-label="${ime}"></button>`).join('')}
         <button class="mini bes-marker" title="Marker (označi besedilo)" aria-label="Marker">${ikona('marker')}</button>
         <button class="mini bes-podcrtaj" title="Podčrtaj" aria-label="Podčrtaj"><u>U</u></button>
+        <span class="bes-loc"></span>
+        <button class="mini bes-alineje" title="Alineje (označi vrstice)" aria-label="Alineje">${ikona('seznam')}</button>
+        <button class="mini bes-stevilke" title="Oštevilčen seznam 1. 2. 3. (označi vrstice)" aria-label="Oštevilčen seznam">${ikona('stevilke')}</button>
         <button class="mini bes-pocisti" title="Odstrani barvo in marker" aria-label="Odstrani barvo">${ikona('radirka')}</button>
         <span class="bes-loc"></span>
         <button class="mini bes-shrani" title="Shrani to besedilo za pozneje" aria-label="Shrani besedilo">${ikona('zaznamek')}</button>
-        <button class="mini bes-odpri" title="Shranjena besedila" aria-label="Shranjena besedila">${ikona('seznam')}</button>
+        <button class="mini bes-odpri" title="Shranjena besedila" aria-label="Shranjena besedila">${ikona('mapa')}</button>
       </div>
       <div class="pw-besedilo" contenteditable="true" spellcheck="false"
            data-prazno="Klikni in napiši navodila za uro…"></div>
@@ -270,6 +273,17 @@ Platno.registriraj('besedilo', {
       ukaz('hiliteColor', MARKER);
     });
     telo.querySelector('.bes-podcrtaj').addEventListener('click', () => ukaz('underline'));
+    /* seznami: označene vrstice (ali vrstica s kazalko) postanejo alineje ali 1. 2. 3.;
+       prazne vrstice vmes ne dobijo svoje alineje. Enter v seznamu doda novo alinejo,
+       dvakrat Enter konča seznam. */
+    const seznam = ukazIme => {
+      ukaz(ukazIme);
+      bes.querySelectorAll('li').forEach(li => { if (!li.textContent.trim()) li.remove(); });
+      bes.querySelectorAll('ul, ol').forEach(l => { if (!l.children.length) l.remove(); });
+      shrani();
+    };
+    telo.querySelector('.bes-alineje').addEventListener('click', () => seznam('insertUnorderedList'));
+    telo.querySelector('.bes-stevilke').addEventListener('click', () => seznam('insertOrderedList'));
     telo.querySelector('.bes-pocisti').addEventListener('click', () => {
       if (!imaIzbor()) { obvesti('Označi besedilo, ki mu želiš odstraniti barvo.'); return; }
       ukaz('removeFormat');
@@ -288,7 +302,7 @@ Platno.registriraj('besedilo', {
           </button>
           <button class="mini bes-izbrisi" data-id="${ubezi(x.id)}" title="Izbriši" aria-label="Izbriši ${ubezi(x.ime)}">${ikona('pospravi')}</button>
         </li>`).join('')
-        : `<li class="namig">Še ni shranjenih besedil. Napiši navodilo in klikni ${ikona('zaznamek', 'class="ikona-v-besedilu"')} Shrani.</li>`;
+        : `<li class="namig">Še ni shranjenih besedil. Napiši navodilo in klikni ${ikona('zaznamek', 'class="ikona-v-besedilu"')} (Shrani).</li>`;
     };
     const odpriKnjiznico = async () => {
       // premajhno okno se poveča, da je seznam berljiv

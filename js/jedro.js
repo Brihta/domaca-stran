@@ -42,6 +42,8 @@ const IKONE = {
   sredina:  '<circle cx="12" cy="12" r="3"/><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>',
   marker:   '<path d="m9 11 6-6 4 4-6 6"/><path d="M9 11l-3 3v3h3l3-3"/><path d="M4 21h16"/>',
   radirka:  '<path d="m7 21-4-4 10-10 7 7-7 7z"/><path d="M8 12l7 7"/><path d="M13 21h8"/>',
+  stevilke: '<path d="M10 6h11M10 12h11M10 18h11"/><path d="M4 4h1.5v5"/><path d="M3.5 14.5a1.5 1.5 0 1 1 2.6 1L3.5 19h3"/>',
+  mapa:     '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   zaznamek: '<path d="M6 3h12v18l-6-4-6 4z"/>',
   mesaj:    '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/>',
 };

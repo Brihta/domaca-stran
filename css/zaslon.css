@@ -233,6 +233,10 @@ body.pripomocek-cel #platno { z-index:999; }
 .pw-besedilo:empty::before { content:attr(data-prazno); color:var(--muted); font-weight:600; }
 .besedilo-orodja { display:flex; gap:5px; margin-bottom:10px; flex-wrap:wrap; flex-shrink:0; align-items:center; }
 .bes-telo { position:relative; }
+.pw-besedilo ul, .pw-besedilo ol { margin:.15em 0 .35em; padding-left:1.35em; }
+.pw-besedilo li { margin:.18em 0; padding-left:.15em; }
+.pw-besedilo li::marker { color:var(--brand-blue); font-weight:800; }
+.pw-besedilo ol li::marker { font-variant-numeric:tabular-nums; }
 .bes-telo .pw-besedilo { min-height:0; }
 .pw-besedilo u, .pw-besedilo [style*="underline"] { text-underline-offset:.12em; text-decoration-thickness:.07em; }
 .bes-loc { width:1px; height:22px; background:var(--rob-md); margin:0 3px; }
