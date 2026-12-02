@@ -1002,6 +1002,7 @@ body.zr-pip-telo .zr-vrti { min-width:min(70%, 320px); font-size:clamp(16px, 4.5
 .mv-or-gumb:hover { border-color:var(--brand-blue); color:var(--brand-blue-dk); }
 .mv-or-gumb.on { background:var(--brand-blue); border-color:var(--brand-blue); color:#fff; }
 .mv-or-gumb.skrit { display:none; }
+.mv-or-gumb:disabled { opacity:.75; cursor:progress; }
 /* pobarvana ideja = glavna veja */
 .mv-vozlisce.polno { background:var(--vb); box-shadow:0 6px 18px rgba(20,30,60,.22); }
 .mv-vozlisce.polno .mv-besedilo { font-size:17px; font-weight:800; }

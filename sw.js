@@ -1,4 +1,4 @@
-const CACHE = 'zaslon-v87';
+const CACHE = 'zaslon-v88';
 
 /** Lupina aplikacije. */
 const ASSETS = [
@@ -40,6 +40,9 @@ self.addEventListener('fetch', e => {
   const tuja = url.origin !== self.location.origin;
   // Povezave (Firebase) so žive — nikoli iz predpomnilnika.
   if (url.hostname.endsWith('firebasedatabase.app')) return;
+  // Model za odstranjevanje ozadja (~45 MB) in njegova knjižnica: hrani jih brskalnik sam,
+  // ne predpomnilnik aplikacije (ta se ob vsaki različici izprazni).
+  if (/(^|\.)(huggingface\.co|hf\.co)$/.test(url.hostname) || url.pathname.includes('@huggingface/') || url.pathname.includes('onnxruntime')) return;
 
   /* Slike in pisave se ne spreminjajo — najprej predpomnilnik.
      Koda aplikacije (html/css/js) pa se: tam gre najprej na mrežo,

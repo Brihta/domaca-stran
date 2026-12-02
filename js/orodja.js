@@ -788,6 +788,7 @@ const Miselni = {
     $('#mv-or-polno').classList.toggle('on', !!v.polno);
     tb.querySelector('.mv-or-slika').classList.toggle('skrit', !v.slika);
     $('#mv-ozadje-nazaj').classList.toggle('skrit', !this._prejsnjeSlike[v.id]);
+    $('#mv-ozadje-ui').disabled = !!this._uiDela;
     tb.classList.remove('skrit');
     const p = this.polje().getBoundingClientRect(), r = el.getBoundingClientRect();
     const sir = tb.offsetWidth, vis = tb.offsetHeight;
@@ -845,6 +846,7 @@ const Miselni = {
       else if (g.id === 'mv-or-polno') this.preklopiPolno();
       else if (g.id === 'mv-ozadje') this.odstraniOzadje(this.izbran);
       else if (g.id === 'mv-ozadje-nazaj') this.vrniOzadje(this.izbran);
+      else if (g.id === 'mv-ozadje-ui') this.pametnoOzadje(this.izbran);
       this._orodna();
     });
   },
@@ -883,7 +885,7 @@ const Miselni = {
       const t = tocka || { x: (mn.x + this._w()) / 2, y: (mn.y + this._h()) / 2 };
       v = this.dodajNa(t.x, t.y, { slika: s });
     }
-    if (v) { this.izberi(v.id); obvesti('Slika dodana. ✂️ Odstrani ozadje je v vrstici nad njo.'); }
+    if (v) { this.izberi(v.id); obvesti('Slika dodana. Ozadje odstraniš v vrstici nad njo (✂️ ali ✨).'); }
   },
 
   /** Ročaj v kotu slike: povleci za velikost. */
@@ -993,5 +995,91 @@ const Miselni = {
     Object.assign(v, prej);
     delete this._prejsnjeSlike[id];
     this.izris(); this.izberi(id); this.shrani();
+  },
+
+  /* ---------------- pametno odstranjevanje ozadja (umetna inteligenca) ----------------
+     Model RMBG-1.4 (BRIA AI; prosto za nekomercialno rabo, npr. pouk) teče v brskalniku
+     prek Transformers.js — slika ne zapusti računalnika. Prvič se prenese ~45 MB,
+     nato ga brskalnik hrani in je naslednjič takoj na voljo. */
+
+  _uiObljuba: null,
+  _uiDela: false,
+
+  _uiGumb(besedilo) {
+    const g = $('#mv-ozadje-ui');
+    if (g) g.textContent = besedilo || '✨ Pametno';
+  },
+
+  _ui() {
+    if (!this._uiObljuba) this._uiObljuba = (async () => {
+      const t = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+      t.env.allowLocalModels = false;
+      const napredek = p => {
+        if (p.status === 'progress' && /\.onnx$/.test(p.file || '')) this._uiGumb(`✨ Prenašam ${Math.round(p.progress)} %`);
+      };
+      const model = await t.AutoModel.from_pretrained('briaai/RMBG-1.4',
+        { config: { model_type: 'custom' }, dtype: 'q8', progress_callback: napredek });
+      const processor = await t.AutoProcessor.from_pretrained('briaai/RMBG-1.4', { config: {
+        do_normalize: true, do_pad: false, do_rescale: true, do_resize: true,
+        image_mean: [0.5, 0.5, 0.5], image_std: [1, 1, 1], feature_extractor_type: 'ImageFeatureExtractor',
+        resample: 2, rescale_factor: 0.00392156862745098, size: { width: 1024, height: 1024 },
+      } });
+      return { t, model, processor };
+    })().catch(e => { this._uiObljuba = null; throw e; });
+    return this._uiObljuba;
+  },
+
+  async pametnoOzadje(id) {
+    const v = this.vozlisca.find(z => z.id === id);
+    if (!v?.slika || this._uiDela) return;
+    this._uiDela = true;
+    this._orodna();
+    this._uiGumb(this._uiObljuba ? '✨ Izrezujem …' : '✨ Pripravljam …');
+    if (!this._uiObljuba) obvesti('Prvič se prenese model (~45 MB) — to traja kakšno minuto. Naslednjič gre takoj.');
+    try {
+      const { t, model, processor } = await this._ui();
+      this._uiGumb('✨ Izrezujem …');
+      const slika = await t.RawImage.fromURL(v.slika);
+      const { pixel_values } = await processor(slika);
+      const { output } = await model({ input: pixel_values });
+      const maska = await t.RawImage.fromTensor(output[0].mul(255).to('uint8')).resize(slika.width, slika.height);
+
+      const img = new Image();
+      img.src = v.slika;
+      await img.decode();
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0, w, h);
+      const pod = g.getImageData(0, 0, w, h), d = pod.data, m = maska.data, kanali = maska.channels || 1;
+      let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let px = 0; px < w * h; px++) {
+        const a = Math.min(d[px * 4 + 3], m[px * kanali]);
+        d[px * 4 + 3] = a;
+        if (a > 20) { const x = px % w, y = (px - x) / w; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      }
+      if (x1 < 0) { obvesti('Na sliki ni bilo mogoče najti predmeta.'); return; }
+      g.putImageData(pod, 0, 0);
+      const ow = x1 - x0 + 3, oh = y1 - y0 + 3;
+      const o = document.createElement('canvas');
+      o.width = ow; o.height = oh;
+      o.getContext('2d').drawImage(c, x0 - 1, y0 - 1, ow, oh, 0, 0, ow, oh);
+
+      if (!this.vozlisca.includes(v)) return;          // ideja je bila medtem izbrisana
+      this._prejsnjeSlike[id] = { slika: v.slika, sr: v.sr, sw: v.sw };
+      v.slika = this._vPodatke(o);
+      v.sw = Math.round((v.sw || 180) * ow / w);
+      v.sr = +(ow / oh).toFixed(4);
+      this.izris(); this.izberi(id); this.shrani();
+      obvesti('Predmet izrezan. ↩ Vrni povrne prvotno sliko.');
+    } catch (e) {
+      console.warn('Pametno odstranjevanje ozadja', e);
+      obvesti('Pametno odstranjevanje ni uspelo (ni interneta ali brskalnik tega ne zmore).');
+    } finally {
+      this._uiDela = false;
+      this._uiGumb();
+      this._orodna();
+    }
   },
 };
