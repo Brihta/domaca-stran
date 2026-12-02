@@ -268,6 +268,8 @@ body.pripomocek-cel #platno { z-index:999; }
 .bes-vstavi b { font-size:14.5px; color:var(--text); }
 .bes-vstavi span { font-size:12.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .bes-izbrisi:hover { border-color:var(--brand-red); color:var(--brand-red); }
+.mv-shrani-sem { padding:6px 10px; font-size:12px; white-space:nowrap; flex-shrink:0; }
+.mv-shrani-sem.trenutni { border-color:var(--brand-blue); }
 .ikona-v-besedilu { width:14px; height:14px; vertical-align:-2px; }
 /* čez cel zaslon: besedilo zapolni zaslon, orodja so diskretna, da otroci vidijo le besedilo */
 .pw.cel-zaslon .bes-telo { padding:5vh 5vw 4vh; }

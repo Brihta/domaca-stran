@@ -729,6 +729,13 @@ const Miselni = {
     const st = id => this.povezave.filter(p => p.includes(id)).length;
     const glavna = [...this.vozlisca].sort((a, b) => st(b.id) - st(a.id))[0];
     // vzorec, ki je bil naložen ali že shranjen, predlaga isto ime → prepis namesto nove kopije
+    if (!this.trenutnoIme) {
+      await this.shramba.nalozi();
+      const moje = new Set(this.vozlisca.map(v => v.id));
+      const pod = this.shramba.seznam.map(x => ({ x, n: (x.vozlisca || []).filter(v => moje.has(v.id)).length }))
+        .filter(o => o.n >= Math.max(2, (o.x.vozlisca || []).length / 2)).sort((a, b) => b.n - a.n)[0];
+      if (pod) this._nastaviIme(pod.x.ime);
+    }
     const ime = (prompt('Ime shranjenega miselnega vzorca:', this.trenutnoIme || glavna?.besedilo || '') || '').trim();
     if (!ime) return;
     const r = await this.shramba.shraniZImenom(ime.slice(0, 80), { vozlisca: this.vozlisca, povezave: this.povezave });
@@ -755,12 +762,26 @@ const Miselni = {
         <button class="bes-vstavi" data-id="${ubezi(x.id)}">
           <b>${ubezi(x.ime)}</b><span>${ubezi((x.vozlisca || []).map(v => v.besedilo).join(' · ').slice(0, 90))}</span>
         </button>
+        <button class="gumb gumb-s mv-shrani-sem${x.ime === this.trenutnoIme ? ' trenutni' : ''}" data-id="${ubezi(x.id)}" title="Shrani vzorec, ki je zdaj na zaslonu, sem (prepiše to različico)">💾 Shrani sem</button>
         <button class="mini bes-izbrisi" data-id="${ubezi(x.id)}" title="Izbriši" aria-label="Izbriši ${ubezi(x.ime)}">${ikona('pospravi')}</button>
       </li>`).join('')
       : `<li class="namig">Še ni shranjenih vzorcev. Naredi vzorec in klikni »Shrani«.</li>`;
   },
 
   async _klikVKnjiznici(e) {
+    const sem = e.target.closest('.mv-shrani-sem');
+    if (sem) {
+      const x = this.shramba.seznam.find(y => y.id === sem.dataset.id);
+      if (!x) return;
+      if (!this.vozlisca.length) { obvesti('Vzorec na zaslonu je prazen.'); return; }
+      if (!confirm(`Shranim vzorec, ki je zdaj na zaslonu, v »${x.ime}«?\nPrejšnja različica »${x.ime}« se prepiše.`)) return;
+      const z = await this.shramba.zamenjaj(x.id, x.ime, { vozlisca: this.vozlisca, povezave: this.povezave });
+      if (!z) { obvesti('Ni povezave — shranjevanje ni uspelo. Poskusi znova.'); return; }
+      this._nastaviIme(x.ime);
+      this._izrisiKnjiznico();
+      obvesti(`»${x.ime}« posodobljen — nova različica je na vseh napravah.`);
+      return;
+    }
     const izb = e.target.closest('.bes-izbrisi');
     if (izb) {
       const x = this.shramba.seznam.find(y => y.id === izb.dataset.id);
@@ -770,7 +791,7 @@ const Miselni = {
     const v = e.target.closest('.bes-vstavi');
     const x = v && this.shramba.seznam.find(y => y.id === v.dataset.id);
     if (!x) return;
-    if (this.vozlisca.length && !confirm(`Zamenjam trenutni vzorec z »${x.ime}«?\nTrenutni se izgubi, če ga nisi shranil.`)) return;
+    if (this.vozlisca.length && !confirm(`Odprem »${x.ime}«?\n\nVzorec, ki je zdaj na zaslonu, se zamenja. Če ga želiš obdržati, klikni Prekliči in ga najprej shrani (💾 Shrani sem ali Shrani).`)) return;
     $('#miselni-knjiznica').classList.add('skrit');
     this._nastaviIme(x.ime);
     this.vozlisca = (x.vozlisca || []).map(v => ({ ...v }));
