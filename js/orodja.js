@@ -262,7 +262,7 @@ const Miselni = {
 
   pocisti() {
     if (this.vozlisca.length && !confirm('Izbrišem cel miselni vzorec?')) return;
-    this.vozlisca = []; this.povezave = []; this.izbran = null;
+    this.vozlisca = []; this.povezave = []; this.izbran = null; this._nastaviIme(null);
     this.shrani(); this.izris();
   },
 
@@ -719,15 +719,23 @@ const Miselni = {
     povezave: p.povezave || [],
   })),
 
+  /** Ime shranjenega vzorca, na katerem delaš (za prepis ob ponovnem »Shrani«). */
+  trenutnoIme: Shramba.beri('miselniIme', null),
+  _nastaviIme(ime) { this.trenutnoIme = ime; Shramba.pisi('miselniIme', ime); },
+
   async shraniKot() {
     if (!this.vozlisca.length) { obvesti('Vzorec je prazen — najprej dodaj ideje.'); return; }
     // predlog imena: ideja z največ povezavami (navadno osrednja)
     const st = id => this.povezave.filter(p => p.includes(id)).length;
     const glavna = [...this.vozlisca].sort((a, b) => st(b.id) - st(a.id))[0];
-    const ime = (prompt('Ime shranjenega miselnega vzorca:', glavna?.besedilo || '') || '').trim();
+    // vzorec, ki je bil naložen ali že shranjen, predlaga isto ime → prepis namesto nove kopije
+    const ime = (prompt('Ime shranjenega miselnega vzorca:', this.trenutnoIme || glavna?.besedilo || '') || '').trim();
     if (!ime) return;
-    const z = await this.shramba.dodaj(ime.slice(0, 80), { vozlisca: this.vozlisca, povezave: this.povezave });
-    obvesti(z.lokalno ? `»${ime}« shranjeno na tej napravi.` : `»${ime}« shranjeno — najdeš ga na vseh napravah.`);
+    const r = await this.shramba.shraniZImenom(ime.slice(0, 80), { vozlisca: this.vozlisca, povezave: this.povezave });
+    if (!r) return;
+    this._nastaviIme(r.zapis.ime);
+    obvesti(r.prepisano ? `»${r.zapis.ime}« posodobljen — nova različica je na vseh napravah.`
+      : r.zapis.lokalno ? `»${ime}« shranjeno na tej napravi.` : `»${ime}« shranjeno — najdeš ga na vseh napravah.`);
     if (!$('#miselni-knjiznica').classList.contains('skrit')) this._izrisiKnjiznico();
   },
 
@@ -764,6 +772,7 @@ const Miselni = {
     if (!x) return;
     if (this.vozlisca.length && !confirm(`Zamenjam trenutni vzorec z »${x.ime}«?\nTrenutni se izgubi, če ga nisi shranil.`)) return;
     $('#miselni-knjiznica').classList.add('skrit');
+    this._nastaviIme(x.ime);
     this.vozlisca = (x.vozlisca || []).map(v => ({ ...v }));
     this.povezave = (x.povezave || []).map(p => [...p]);
     this.izbran = null;

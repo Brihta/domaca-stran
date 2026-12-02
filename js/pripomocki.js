@@ -160,6 +160,41 @@ function oblacnaShramba(pot, kljuc, pripravi) {
       return zapis;
     },
 
+    najdi(ime) {
+      const k = ime.trim().toLocaleLowerCase('sl');
+      return this.seznam.find(x => x.ime.trim().toLocaleLowerCase('sl') === k);
+    },
+
+    /** Obstoječi zapis dobi novo vsebino (isti id, ime ostane). */
+    async zamenjaj(id, ime, podatki) {
+      const zapis = { ime, ...pripravi(podatki), ts: Date.now() };
+      if (!id.startsWith('l-')) {
+        try {
+          const r = await fetch(`${this.URL}/${encodeURIComponent(id)}.json`, { method: 'PUT',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(zapis) });
+          if (!r.ok) throw new Error(r.status);
+        } catch (_) { return null; }
+      }
+      const nov = { id, ...zapis, ...(id.startsWith('l-') ? { lokalno: true } : {}) };
+      this.seznam = this.seznam.map(x => x.id === id ? nov : x);
+      this._shraniLokalno();
+      return nov;
+    },
+
+    /** Shrani pod imenom; če to ime že obstaja, vpraša in ga prepiše.
+        Vrne { zapis, prepisano } ali null, če se ne shrani. */
+    async shraniZImenom(ime, podatki) {
+      await this.nalozi();                         // imena z vseh naprav
+      const obst = this.najdi(ime);
+      if (obst) {
+        if (!confirm(`»${obst.ime}« že obstaja med shranjenimi.\n\nV redu = prepiši ga s to različico\nPrekliči = ne shrani (lahko izbereš drugo ime)`)) return null;
+        const zapis = await this.zamenjaj(obst.id, obst.ime, podatki);
+        if (!zapis) { obvesti('Ni povezave — prepisati ni bilo mogoče. Poskusi znova.'); return null; }
+        return { zapis, prepisano: true };
+      }
+      return { zapis: await this.dodaj(ime, podatki), prepisano: false };
+    },
+
     async brisi(id) {
       if (!id.startsWith('l-')) {
         try {
@@ -331,11 +366,14 @@ Platno.registriraj('besedilo', {
 
     telo.querySelector('.bes-shrani').addEventListener('click', async () => {
       if (!bes.textContent.trim()) { obvesti('Najprej napiši besedilo, ki ga želiš shraniti.'); return; }
-      const predlog = bes.innerText.trim().split('\n')[0].slice(0, 50);
+      // če je besedilo prišlo iz shranjenih (ali je že bilo shranjeno), je predlog isto ime → prepis
+      const predlog = p.shranjenoIme || bes.innerText.trim().split('\n')[0].slice(0, 50);
       const ime = (prompt('Ime shranjenega besedila (npr. »Navodila za delo v skupinah«):', predlog) || '').trim();
       if (!ime) return;
-      const z = await ShranjenaBesedila.dodaj(ime.slice(0, 80), bes.innerHTML);
-      obvesti(z.lokalno ? `»${ime}« shranjeno na tej napravi.` : `»${ime}« shranjeno — najdeš ga na vseh napravah.`);
+      const r = await ShranjenaBesedila.shraniZImenom(ime.slice(0, 80), bes.innerHTML);
+      if (!r) return;
+      p.shranjenoIme = r.zapis.ime; shraniStanje();
+      obvesti(r.prepisano ? `»${r.zapis.ime}« posodobljeno.` : r.zapis.lokalno ? `»${ime}« shranjeno na tej napravi.` : `»${ime}« shranjeno — najdeš ga na vseh napravah.`);
       if (!knjiznica.classList.contains('skrit')) izrisiSeznam();
     });
 
@@ -352,8 +390,8 @@ Platno.registriraj('besedilo', {
       if (!x) return;
       knjiznica.classList.add('skrit');
       // prazno okno se napolni; če v njem že piše kaj, se odpre novo okno
-      if (!bes.textContent.trim()) { bes.innerHTML = ocistiBesedilo(x.html); shrani(); }
-      else Platno.dodaj('besedilo', { html: ocistiBesedilo(x.html), velikost: p.velikost });
+      if (!bes.textContent.trim()) { bes.innerHTML = ocistiBesedilo(x.html); p.shranjenoIme = x.ime; shrani(); }
+      else Platno.dodaj('besedilo', { html: ocistiBesedilo(x.html), velikost: p.velikost, shranjenoIme: x.ime });
     });
   },
   obCelZaslon(zapis, cel) { zapis.prilagodiCelZaslon?.(cel); },
