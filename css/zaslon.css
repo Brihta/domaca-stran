@@ -957,9 +957,54 @@ body.zr-pip-telo .zr-vrti { min-width:min(70%, 320px); font-size:clamp(16px, 4.5
   font-size:15px; font-weight:800; line-height:1; padding:0;
   opacity:0; transition:opacity .15s, color .15s;
 }
+/* barva pisave, ki jo izbereš (--vp) */
+.mv-vozlisce .mv-besedilo { color:var(--vp, var(--text)); }
+.mv-vozlisce.polno .mv-besedilo { color:var(--vp, #fff); }
+/* ideja s sliko: slika brez okvirja (kot nalepka), napis pod njo */
+.mv-vozlisce.ima-sliko {
+  flex-direction:column; gap:4px; padding:4px; min-width:0; max-width:none;
+  background:transparent; border-color:transparent; box-shadow:none;
+}
+.mv-vozlisce.ima-sliko.izbran, .mv-vozlisce.ima-sliko:hover { border-color:var(--vb); background:rgba(255,255,255,.55); }
+.mv-vozlisce.ima-sliko.polno { background:var(--vb); border-color:var(--vb); }
+.mv-slika { display:block; height:auto; border-radius:10px; pointer-events:none; user-select:none; -webkit-user-select:none; }
+.mv-vozlisce.ima-sliko .mv-besedilo:empty { display:none; }
+.mv-vozlisce.ima-sliko.pisem .mv-besedilo:empty { display:block; }
+.mv-velikost {
+  position:absolute; right:-7px; bottom:-7px; width:18px; height:18px; border-radius:5px; z-index:2;
+  background:#fff; border:2px solid var(--vb); cursor:nwse-resize; touch-action:none; opacity:0;
+}
+.mv-vozlisce:hover .mv-velikost, .mv-vozlisce.izbran .mv-velikost { opacity:1; }
+@media (pointer:coarse) { .mv-velikost { opacity:1; } }
+/* orodna vrstica nad izbrano idejo */
+.mv-orodna {
+  position:absolute; z-index:6; display:flex; flex-direction:column; gap:5px; padding:7px 9px;
+  background:#fff; border:1px solid var(--rob-md); border-radius:14px; box-shadow:0 8px 26px rgba(20,30,60,.2);
+  cursor:default; user-select:none; -webkit-user-select:none;
+}
+.mv-orodna.skrit { display:none; }
+.mv-or-vrsta { display:flex; align-items:center; gap:4px; }
+.mv-or-vrsta.skrit { display:none; }
+.mv-or-ime { font-size:11px; font-weight:800; color:var(--muted); width:42px; flex-shrink:0; }
+.mv-or-barve { display:flex; gap:3px; }
+.mv-or-b {
+  width:22px; height:22px; border-radius:50%; padding:0; cursor:pointer;
+  background:var(--b); border:2px solid #fff; box-shadow:0 0 0 1px var(--rob-md);
+  font-size:11px; font-weight:800; color:var(--text2); font-family:inherit;
+}
+.mv-or-b.samodejno { background:#fff; }
+.mv-or-b:hover { transform:scale(1.15); }
+.mv-or-b.on { box-shadow:0 0 0 2.5px var(--brand-blue); }
+.mv-or-gumb {
+  height:26px; padding:0 9px; margin-left:4px; border-radius:8px; border:1px solid var(--rob-md); background:#fff;
+  font-family:inherit; font-size:12px; font-weight:700; color:var(--text2); cursor:pointer; white-space:nowrap;
+}
+.mv-or-gumb:hover { border-color:var(--brand-blue); color:var(--brand-blue-dk); }
+.mv-or-gumb.on { background:var(--brand-blue); border-color:var(--brand-blue); color:#fff; }
+.mv-or-gumb.skrit { display:none; }
 /* pobarvana ideja = glavna veja */
 .mv-vozlisce.polno { background:var(--vb); box-shadow:0 6px 18px rgba(20,30,60,.22); }
-.mv-vozlisce.polno .mv-besedilo { color:#fff; font-size:17px; font-weight:800; }
+.mv-vozlisce.polno .mv-besedilo { font-size:17px; font-weight:800; }
 .mv-vozlisce.polno .mv-besedilo:empty::before { color:rgba(255,255,255,.75); }
 .mv-vozlisce.polno.izbran { box-shadow:0 6px 20px rgba(20,30,60,.25), 0 0 0 3px rgba(34,102,255,.35); }
 .mv-barvaj {

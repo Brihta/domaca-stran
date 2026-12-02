@@ -104,6 +104,9 @@ Platno.registriraj('anketa', {
  *  · klik na črto → povezava izbrisana · prazna ideja izgine sama
  * ==================================================================== */
 const BARVE_VOZLISC = ['#2266FF', '#55A51C', '#E09900', '#E23B26', '#7A4FBF', '#0FA3A3', '#C2185B'];
+/** Izbor v orodni vrstici ideje: barve vej + rjava, siva, črna. */
+const PALETA_VOZLISC = ['#E23B26', '#F2711C', '#E09900', '#55A51C', '#0FA3A3', '#2266FF', '#7A4FBF', '#C2185B', '#8B5A2B', '#6B7280', '#23262F'];
+const PALETA_PISAVE = ['#23262F', '#FFFFFF', '#E23B26', '#E09900', '#55A51C', '#2266FF', '#7A4FBF', '#C2185B'];
 
 const Miselni = {
   vozlisca: Shramba.beri('miselniVozlisca', []),   // [{id,x,y,besedilo,barva}]
@@ -138,10 +141,10 @@ const Miselni = {
   },
 
   /** Nova ideja na (x, y) = sredina ideje v koordinatah polja. */
-  dodajNa(x, y, { od = null, pisi = true } = {}) {
+  dodajNa(x, y, { od = null, pisi = true, slika = null } = {}) {
     const st = this.vozlisca.length;
-    const v = { id: novId(), x: 0, y: 0, besedilo: '',
-      barva: od ? this.vozlisca.find(z => z.id === od)?.barva || BARVE_VOZLISC[0] : BARVE_VOZLISC[st % BARVE_VOZLISC.length] };
+    const v = { id: novId(), x: 0, y: 0, besedilo: '', barva: this._barvaZaNovo(od, st) };
+    if (slika) { Object.assign(v, slika); pisi = false; }
     this.vozlisca.push(v);
     if (od) this.povezave.push([od, v.id]);
     this.izris();
@@ -170,11 +173,44 @@ const Miselni = {
   },
 
   /** Nova ideja, povezana s starševsko, na prosto mesto okoli nje. */
-  dodajOtroka(id) {
+  /** Barva nove ideje: veja osrednje ideje dobi svojo, še neuporabljeno barvo; sicer barvo starša. */
+  _barvaZaNovo(od, st) {
+    if (!od) return BARVE_VOZLISC[st % BARVE_VOZLISC.length];
+    const stars = this.vozlisca.find(z => z.id === od);
+    if (!stars) return BARVE_VOZLISC[0];
+    if (this._sredisce(od) !== od) return stars.barva;
+    const sosedje = this.povezave.filter(p => p.includes(od)).map(p => p[0] === od ? p[1] : p[0]);
+    const zasedene = [stars.barva, ...sosedje.map(s => this.vozlisca.find(z => z.id === s)?.barva)];
+    const prosta = BARVE_VOZLISC.filter(b => b !== stars.barva)
+      .sort((a, b) => zasedene.filter(x => x === a).length - zasedene.filter(x => x === b).length);
+    return prosta[0];
+  },
+
+  /** Osrednja ideja skupine, v kateri je id (od nje so vse druge najbližje). */
+  _sredisce(id) {
+    const sosedje = {};
+    this.vozlisca.forEach(v => { sosedje[v.id] = []; });
+    this.povezave.forEach(([a, b]) => { if (sosedje[a] && sosedje[b]) { sosedje[a].push(b); sosedje[b].push(a); } });
+    if (!sosedje[id]) return null;
+    const bfs = od => {
+      const razd = { [od]: 0 }, vrsta = [od];
+      while (vrsta.length) {
+        const x = vrsta.shift();
+        for (const y of sosedje[x]) if (razd[y] === undefined) { razd[y] = razd[x] + 1; vrsta.push(y); }
+      }
+      return razd;
+    };
+    const skupina = Object.keys(bfs(id));
+    const red = this.vozlisca.map(v => v.id);
+    return skupina.map(x => ({ x, ecc: Math.max(...Object.values(bfs(x))), st: sosedje[x].length }))
+      .sort((a, b) => a.ecc - b.ecc || b.st - a.st || red.indexOf(a.x) - red.indexOf(b.x))[0].x;
+  },
+
+  dodajOtroka(id, opcije = {}) {
     const v = this.vozlisca.find(z => z.id === id), el = this._el[id];
     if (!v || !el) return;
     const cx = v.x + el.offsetWidth / 2, cy = v.y + el.offsetHeight / 2;
-    const r = Math.max(170, el.offsetWidth + 50);
+    const r = Math.max(170, el.offsetWidth + 50, opcije.slika ? el.offsetWidth / 2 + (opcije.slika.sw || 180) / 2 + 60 : 0);
     // kot proč od drugih povezav, da se veje ne križajo
     const sosedje = this.povezave.filter(p => p.includes(id)).map(p => p[0] === id ? p[1] : p[0]);
     const koti = [0, 45, -45, 90, -90, 135, -135, 180, 22, -22, 67, -67, 112, -112, 157, -157];
@@ -183,9 +219,9 @@ const Miselni = {
       const p = this.polje();
       const mn = this._min();
       if (x < mn.x + 60 || y < mn.y + 26 || x > this._w() - 60 || y > this._h() - 26) continue;
-      if (!this._zasedeno(x, y) && !sosedje.some(s => this._blizu(s, x, y))) return this.dodajNa(x, y, { od: id });
+      if (!this._zasedeno(x, y) && !sosedje.some(s => this._blizu(s, x, y))) return this.dodajNa(x, y, { od: id, ...opcije });
     }
-    return this.dodajNa(cx + r * .7, cy + 70, { od: id });
+    return this.dodajNa(cx + r * .7, cy + 70, { od: id, ...opcije });
   },
 
   _zasedeno(x, y) { return this.vozlisca.some(v => this._blizu(v.id, x, y)); },
@@ -233,6 +269,7 @@ const Miselni = {
   izberi(id) {
     this.izbran = id;
     Object.entries(this._el).forEach(([k, el]) => el.classList.toggle('izbran', k === id));
+    this._orodna();
   },
 
   /** Urejanje besedila ideje; nova (prazna) ideja izgine, če ostane prazna. */
@@ -256,7 +293,7 @@ const Miselni = {
     bes.contentEditable = 'false';
     el.classList.remove('pisem');
     v.besedilo = bes.innerText.trim();
-    if (!v.besedilo) {
+    if (!v.besedilo && !v.slika) {
       // prazna ideja izgine; brez ponovnega izrisa, da klik na drugo idejo deluje
       this.vozlisca = this.vozlisca.filter(z => z.id !== v.id);
       this.povezave = this.povezave.filter(([a, b]) => a !== v.id && b !== v.id);
@@ -280,11 +317,12 @@ const Miselni = {
 
     this.vozlisca.forEach(v => {
       const el = document.createElement('div');
-      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '') + (v.polno ? ' polno' : '');
+      el.className = 'mv-vozlisce' + (this.izbran === v.id ? ' izbran' : '') + (v.polno ? ' polno' : '') + (v.slika ? ' ima-sliko' : '');
       el.dataset.id = v.id;
-      el.style.cssText = `left:${v.x}px; top:${v.y}px; --vb:${v.barva}`;
-      el.innerHTML = `
-        <span class="mv-besedilo" spellcheck="false" data-prazno="Napiši idejo">${ubezi(v.besedilo)}</span>
+      el.style.cssText = `left:${v.x}px; top:${v.y}px; --vb:${v.barva}` + (v.barvaBesedila ? `; --vp:${v.barvaBesedila}` : '');
+      el.innerHTML = `${v.slika ? `<img class="mv-slika" src="${v.slika}" alt="" draggable="false" style="width:${v.sw || 180}px; aspect-ratio:${v.sr || 1}">
+        <span class="mv-velikost" title="Povleci za velikost slike" aria-hidden="true"></span>` : ''}
+        <span class="mv-besedilo" spellcheck="false" data-prazno="${v.slika ? 'Napis (neobvezno)' : 'Napiši idejo'}">${ubezi(v.besedilo)}</span>
         <button class="mv-brisi" title="Izbriši idejo" aria-label="Izbriši idejo">×</button>
         <button class="mv-barvaj" title="Pobarvaj — glavna veja (klikni še enkrat za navadno)" aria-label="Pobarvaj idejo"></button>
         <span class="mv-rocaj" title="Povleci do druge ideje (ali klikni za novo)" aria-hidden="true"></span>`;
@@ -317,6 +355,7 @@ const Miselni = {
         this.shrani(); this.izrisCrt();
       });
 
+      if (v.slika) this._velikostSlike(el, v);
       this._vlecenje(el, v);
       this._povezovanje(el, v);
     });
@@ -330,7 +369,7 @@ const Miselni = {
     let zx = 0, zy = 0, vlecem = false, premaknil = false, skupina = [];
 
     el.addEventListener('pointerdown', e => {
-      if (e.button > 0 || e.target.closest('.mv-brisi, .mv-rocaj, .mv-barvaj')) return;
+      if (e.button > 0 || e.target.closest('.mv-brisi, .mv-rocaj, .mv-barvaj, .mv-velikost')) return;
       if (el.classList.contains('pisem') && e.target.closest('.mv-besedilo')) return;   // premik kazalke v besedilu
       e.preventDefault();
       vlecem = true; premaknil = false;
@@ -479,6 +518,7 @@ const Miselni = {
         <line class="mv-crta-klik" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}"/>
         <line class="mv-crta" x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" style="--vb:${barva}"/></g>`;
     }).join('');
+    this._orodna();
   },
 
   /** Polje: dvoklik ali dvojni dotik na prazno = nova ideja; klik na črto = brisanje. */
@@ -612,6 +652,7 @@ const Miselni = {
       width: b.w + 'px', height: b.h + 'px', left: '0px', top: '0px',
       transform: `scale(${m}) translate(${this._o.x}px, ${this._o.y}px)`,
     });
+    this._orodna();
     const o = $('#mv-odstotek');
     if (o) { o.textContent = Math.round(this.zoom * 100) + ' %'; o.title = 'Nazaj na 100 %'; }
   },
@@ -673,7 +714,8 @@ const Miselni = {
   /* ---------------- shranjeni vzorci ---------------- */
 
   shramba: oblacnaShramba('brihta_miselni', 'miselniShranjeni', p => ({
-    vozlisca: p.vozlisca.map(({ id, x, y, besedilo, barva, polno }) => ({ id, x, y, besedilo, barva, polno: !!polno })),
+    vozlisca: p.vozlisca.map(({ id, x, y, besedilo, barva, polno, barvaBesedila, slika, sw, sr }) =>
+      ({ id, x, y, besedilo, barva, polno: !!polno, barvaBesedila: barvaBesedila || null, slika: slika || null, sw: sw || null, sr: sr || null })),
     povezave: p.povezave || [],
   })),
 
@@ -731,5 +773,225 @@ const Miselni = {
       this.prilagodi(true);
       this.izrisCrt(); this.shrani();
     });
+  },
+
+  /* ---------------- orodna vrstica izbrane ideje ---------------- */
+
+  /** Nad izbrano idejo: barva ideje (z vejami), polno, barva pisave; pri sliki še ozadje. */
+  _orodna() {
+    const tb = $('#mv-orodna');
+    if (!tb) return;
+    const v = this.izbran && this.vozlisca.find(z => z.id === this.izbran), el = v && this._el[v.id];
+    if (!v || !el || el.classList.contains('vlecem')) { tb.classList.add('skrit'); return; }
+    tb.querySelectorAll('[data-barva]').forEach(b => b.classList.toggle('on', b.dataset.barva === v.barva));
+    tb.querySelectorAll('[data-pisava]').forEach(b => b.classList.toggle('on', b.dataset.pisava === (v.barvaBesedila || '')));
+    $('#mv-or-polno').classList.toggle('on', !!v.polno);
+    tb.querySelector('.mv-or-slika').classList.toggle('skrit', !v.slika);
+    $('#mv-ozadje-nazaj').classList.toggle('skrit', !this._prejsnjeSlike[v.id]);
+    tb.classList.remove('skrit');
+    const p = this.polje().getBoundingClientRect(), r = el.getBoundingClientRect();
+    const sir = tb.offsetWidth, vis = tb.offsetHeight;
+    let x = r.left - p.left + r.width / 2 - sir / 2;
+    let y = r.top - p.top - vis - 12;
+    if (y < 6) y = r.bottom - p.top + 12;                  // premalo prostora zgoraj: pod idejo
+    x = Math.max(6, Math.min(x, p.width - sir - 6));
+    y = Math.max(6, Math.min(y, p.height - vis - 6));
+    tb.style.left = x + 'px'; tb.style.top = y + 'px';
+  },
+
+  /** Nova barva ideje; njene veje v isti (stari) barvi gredo z njo. */
+  nastaviBarvo(barva) {
+    const v = this.vozlisca.find(z => z.id === this.izbran);
+    if (!v) return;
+    const stara = v.barva;
+    [v.id, ...this._veje(v.id)].forEach(id => {
+      const z = this.vozlisca.find(x => x.id === id);
+      if (z && (z === v || z.barva === stara)) { z.barva = barva; this._el[id]?.style.setProperty('--vb', barva); }
+    });
+    this.shrani(); this.izrisCrt();
+  },
+
+  nastaviPisavo(barva) {
+    const v = this.vozlisca.find(z => z.id === this.izbran), el = v && this._el[v.id];
+    if (!v) return;
+    v.barvaBesedila = barva || null;
+    if (barva) el.style.setProperty('--vp', barva); else el.style.removeProperty('--vp');
+    this.shrani(); this._orodna();
+  },
+
+  preklopiPolno() {
+    const v = this.vozlisca.find(z => z.id === this.izbran), el = v && this._el[v.id];
+    if (!v) return;
+    v.polno = !v.polno;
+    el.classList.toggle('polno', v.polno);
+    this.shrani(); this.izrisCrt();
+  },
+
+  poveziOrodno() {
+    const tb = $('#mv-orodna');
+    tb.querySelector('[data-za="okvir"]').innerHTML = PALETA_VOZLISC.map(b =>
+      `<button class="mv-or-b" data-barva="${b}" style="--b:${b}" title="Barva ideje"></button>`).join('');
+    tb.querySelector('[data-za="pisava"]').innerHTML =
+      `<button class="mv-or-b samodejno" data-pisava="" title="Samodejno">A</button>` +
+      PALETA_PISAVE.map(b => `<button class="mv-or-b" data-pisava="${b}" style="--b:${b}" title="Barva pisave"></button>`).join('');
+    // gumbi ne vzamejo fokusa — med pisanjem ostaneš v besedilu
+    tb.addEventListener('pointerdown', e => e.stopPropagation());
+    tb.addEventListener('mousedown', e => e.preventDefault());
+    tb.addEventListener('click', e => {
+      const g = e.target.closest('button');
+      if (!g) return;
+      if (g.dataset.barva) this.nastaviBarvo(g.dataset.barva);
+      else if (g.dataset.pisava !== undefined) this.nastaviPisavo(g.dataset.pisava);
+      else if (g.id === 'mv-or-polno') this.preklopiPolno();
+      else if (g.id === 'mv-ozadje') this.odstraniOzadje(this.izbran);
+      else if (g.id === 'mv-ozadje-nazaj') this.vrniOzadje(this.izbran);
+      this._orodna();
+    });
+  },
+
+  /* ---------------- slike ---------------- */
+
+  _prejsnjeSlike: {},                              // id → slika pred odstranitvijo ozadja (ta seja)
+  aktiven: false,                                  // zadnji klik je bil v miselnem vzorcu (za Ctrl+V)
+
+  /** Slika iz odložišča ali datoteke: pomanjšana (do 600 px) v podatke, ki se shranijo z vzorcem. */
+  async _pripraviSliko(blob) {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 600 / Math.max(bmp.width, bmp.height));
+    const w = Math.max(1, Math.round(bmp.width * k)), h = Math.max(1, Math.round(bmp.height * k));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(bmp, 0, 0, w, h);
+    return { slika: this._vPodatke(c), sr: +(w / h).toFixed(4), sw: Math.round(Math.min(220, w)) };
+  },
+  _vPodatke(c) {
+    const webp = c.toDataURL('image/webp', 0.86);
+    return webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/png');
+  },
+
+  /** Ctrl+V ali spuščena datoteka: slika ob izbrani ideji (povezana) ali na sredino / na mesto spusta. */
+  async dodajSliko(blob, tocka = null) {
+    if (!blob || !blob.type.startsWith('image/')) return;
+    if (blob.size > 15 * 1024 * 1024) { obvesti('Slika je prevelika.'); return; }
+    let s;
+    try { s = await this._pripraviSliko(blob); } catch (_) { obvesti('Te slike ni bilo mogoče prebrati.'); return; }
+    const izb = !tocka && this.izbran && this.vozlisca.some(v => v.id === this.izbran) ? this.izbran : null;
+    let v;
+    if (izb) v = this.dodajOtroka(izb, { slika: s });
+    else {
+      const mn = this._min();
+      const t = tocka || { x: (mn.x + this._w()) / 2, y: (mn.y + this._h()) / 2 };
+      v = this.dodajNa(t.x, t.y, { slika: s });
+    }
+    if (v) { this.izberi(v.id); obvesti('Slika dodana. ✂️ Odstrani ozadje je v vrstici nad njo.'); }
+  },
+
+  /** Ročaj v kotu slike: povleci za velikost. */
+  _velikostSlike(el, v) {
+    const rocaj = el.querySelector('.mv-velikost'), img = el.querySelector('.mv-slika');
+    let zx = 0, sw = 0, vlecem = false;
+    rocaj.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      vlecem = true; zx = e.clientX; sw = v.sw || img.offsetWidth;
+      rocaj.setPointerCapture(e.pointerId);
+      this.izberi(v.id);
+    });
+    rocaj.addEventListener('pointermove', e => {
+      if (!vlecem) return;
+      v.sw = Math.round(Math.min(900, Math.max(50, sw + (e.clientX - zx) / this.m)));
+      img.style.width = v.sw + 'px';
+      this.izrisCrt();
+    });
+    const konec = e => {
+      if (!vlecem) return;
+      vlecem = false;
+      try { rocaj.releasePointerCapture(e.pointerId); } catch (_) {}
+      this.shrani();
+    };
+    rocaj.addEventListener('pointerup', konec);
+    rocaj.addEventListener('pointercancel', konec);
+  },
+
+  /** Odstrani enobarvno ozadje: od robov slike se »razlije« čez barve, ki so podobne ozadju
+      (bela, enobarvna, prozorna). Pri fotografijah z razgibanim ozadjem ne deluje. */
+  async odstraniOzadje(id) {
+    const v = this.vozlisca.find(z => z.id === id);
+    if (!v?.slika) return;
+    const img = new Image();
+    img.src = v.slika;
+    await img.decode();
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const slika = g.getImageData(0, 0, w, h), d = slika.data;
+    const raz = (i, r, gg, b) => Math.hypot(d[i] - r, d[i + 1] - gg, d[i + 2] - b);
+
+    // barve ozadja: najpogostejše barve na robu slike
+    const rob = [];
+    for (let x = 0; x < w; x++) rob.push(x, (h - 1) * w + x);
+    for (let y = 1; y < h - 1; y++) rob.push(y * w, y * w + w - 1);
+    const stetje = new Map();
+    rob.forEach(px => {
+      const i = px * 4;
+      if (d[i + 3] < 20) return;
+      const k = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+      const z = stetje.get(k) || { n: 0, r: 0, g: 0, b: 0 };
+      z.n++; z.r += d[i]; z.g += d[i + 1]; z.b += d[i + 2];
+      stetje.set(k, z);
+    });
+    const ozadja = [...stetje.values()].filter(z => z.n >= rob.length * 0.08)
+      .map(z => [z.r / z.n, z.g / z.n, z.b / z.n]);
+    const MEJA = 42;
+    const jeOzadje = i => d[i + 3] < 20 || ozadja.some(([r, gg, b]) => raz(i, r, gg, b) < MEJA);
+
+    // razlivanje od robov
+    const odstrani = new Uint8Array(w * h), vrsta = new Int32Array(w * h);
+    let glava = 0, rep = 0;
+    rob.forEach(px => { if (!odstrani[px] && jeOzadje(px * 4)) { odstrani[px] = 1; vrsta[rep++] = px; } });
+    while (glava < rep) {
+      const px = vrsta[glava++], x = px % w, y = (px - x) / w;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const n = ny * w + nx;
+        if (!odstrani[n] && jeOzadje(n * 4)) { odstrani[n] = 1; vrsta[rep++] = n; }
+      }
+    }
+    if (rep < w * h * 0.03) {
+      obvesti('Ozadja ni bilo mogoče prepoznati — deluje pri slikah z enobarvnim (npr. belim) ozadjem.');
+      return;
+    }
+    // prozorno ozadje, mehak rob, obrez na predmet
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let px = 0; px < w * h; px++) {
+      const i = px * 4;
+      if (odstrani[px]) { d[i + 3] = 0; continue; }
+      const x = px % w, y = (px - x) / w;
+      if ((x > 0 && odstrani[px - 1]) || (x < w - 1 && odstrani[px + 1]) || (y > 0 && odstrani[px - w]) || (y < h - 1 && odstrani[px + w]))
+        d[i + 3] = Math.min(d[i + 3], 170);
+      if (d[i + 3] > 10) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    }
+    if (x1 < 0) { obvesti('Po odstranitvi ozadja ni ostalo ničesar.'); return; }
+    g.putImageData(slika, 0, 0);
+    const ow = x1 - x0 + 3, oh = y1 - y0 + 3;
+    const o = document.createElement('canvas');
+    o.width = ow; o.height = oh;
+    o.getContext('2d').drawImage(c, x0 - 1, y0 - 1, ow, oh, 0, 0, ow, oh);
+
+    this._prejsnjeSlike[id] = { slika: v.slika, sr: v.sr, sw: v.sw };
+    v.slika = this._vPodatke(o);
+    v.sw = Math.round((v.sw || 180) * ow / w);
+    v.sr = +(ow / oh).toFixed(4);
+    this.izris(); this.izberi(id); this.shrani();
+    obvesti('Ozadje odstranjeno. ↩ Vrni ga povrne.');
+  },
+
+  vrniOzadje(id) {
+    const v = this.vozlisca.find(z => z.id === id), prej = this._prejsnjeSlike[id];
+    if (!v || !prej) return;
+    Object.assign(v, prej);
+    delete this._prejsnjeSlike[id];
+    this.izris(); this.izberi(id); this.shrani();
   },
 };

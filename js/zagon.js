@@ -208,6 +208,17 @@ function poveziOrodja() {
   $('#miselni-dodaj').addEventListener('click', () => Miselni.dodaj());
   $('#miselni-pocisti').addEventListener('click', () => Miselni.pocisti());
   Miselni.poveziPolje();
+  Miselni.poveziOrodno();
+  document.addEventListener('pointerdown', e => { Miselni.aktiven = !!e.target.closest?.('#prevzem-miselni'); }, true);
+  // slika, povlečena z računalnika v vzorec
+  $('#miselni-polje').addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+  $('#miselni-polje').addEventListener('drop', e => {
+    const dat = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
+    if (!dat) return;
+    e.preventDefault();
+    Miselni.aktiven = true;
+    Miselni.dodajSliko(dat, Miselni._tocka(e));
+  });
   $('#miselni-cel').addEventListener('click', () => Miselni.preklopiCel());
   $('#miselni-shrani').addEventListener('click', () => Miselni.shraniKot());
   $('#miselni-odpri').addEventListener('click', () => Miselni.odpriKnjiznico());
@@ -264,6 +275,8 @@ function poveziLepljenje() {
     const dat = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/'));
     if (!dat) return;
     e.preventDefault();
+    // zadnji klik je bil v miselnem vzorcu: slika gre v vzorec
+    if (Miselni.aktiven && Prevzem.jeOdprto('miselni')) { Miselni.dodajSliko(dat); return; }
     const izbrana = Stanje.platno.find(p => p.tip === 'slika' && p.el?.classList.contains('izbran'));
     const cilj = izbrana || Platno.dodaj('slika');
     await cilj.nastaviSliko(dat, !izbrana);
