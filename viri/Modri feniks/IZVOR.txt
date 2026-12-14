@@ -1,2 +1,3 @@
 /Users/ninokokalj/Desktop/Pustolovščina/Feniks
 naravni vrstni red
+Nivo 5 se dela posebej: python3 orodja/feniks5.py (kadriraj.py ga odreže)
