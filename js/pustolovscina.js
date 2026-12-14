@@ -369,7 +369,7 @@ const Pustolovscina = {
     if (W < 40 || H < 40) return;
 
     const samoJunaki = $('#prevzem-quest').classList.contains('samo-junaki');
-    const podNapisi = samoJunaki ? 26 : 34;     // višina imena in naziva
+    const podNapisi = samoJunaki ? 26 : (this.cel ? 46 : 34);   // višina imena in naziva (na celem zaslonu večje ime)
     const razmerje = 1;                          // slika je kvadratna
 
     let naj = { w: 0, st: 1 };
@@ -382,6 +382,7 @@ const Pustolovscina = {
     }
     if (naj.w <= 0) return;
     mreza.style.gridTemplateColumns = `repeat(${naj.st}, ${Math.floor(naj.w)}px)`;
+    mreza.style.setProperty('--q-w', `${Math.floor(naj.w)}px`);   // po njej se ravnajo točke in gumba
     mreza.style.gridAutoRows = `${Math.floor(naj.w / razmerje + podNapisi)}px`;
   },
 
@@ -426,12 +427,41 @@ const Pustolovscina = {
   },
   zapriIzbiro() { $('#q-izbira').classList.remove('vidno'); this.izbiramZa = null; },
 
-  /** Ogled brez kromiranja: samo junaki in imena, čim večji. */
+  /** Ogled brez kromiranja: samo junaki in imena, čim večji, čez cel zaslon. */
   preklopiOgled() {
     const el = $('#prevzem-quest');
     const vklop = !el.classList.contains('samo-junaki');
     el.classList.toggle('samo-junaki', vklop);
-    if (vklop && !Prevzem.geo.quest?.cel) Prevzem.preklopiCelZaslon('quest');
-    this._razporedi();
+    if (vklop && !this.cel) { this.preklopiCel(true); this._celZaradiOgleda = true; }
+    else if (!vklop && this._celZaradiOgleda) this.preklopiCel(false);
+    if (!vklop) this._celZaradiOgleda = false;
+    requestAnimationFrame(() => this._razporedi());
+  },
+
+  /** Junaki čez cel zaslon (brez brskalnika, glave in dokov), da jih vidi ves razred.
+      Kjer brskalnik tega ne zna (iPhone), okno vsaj prekrije celo stran. */
+  cel: false,
+  preklopiCel(vklop = !this.cel) {
+    if (vklop === this.cel) return;
+    const el = $('#prevzem-quest');
+    this.cel = vklop;
+    el.classList.toggle('q-cel', vklop);
+    if (vklop) {
+      // na celem zaslonu je viden samo ta element — slavje in obvestila gredo vanj
+      el.append($('#q-slavje'), $('#obvestilo'));
+      const zahtevaj = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (zahtevaj) Promise.resolve(zahtevaj.call(el)).catch(() => {});
+    } else {
+      el.classList.remove('samo-junaki');
+      this._celZaradiOgleda = false;
+      document.body.append($('#q-slavje'), $('#obvestilo'));
+      if ((document.fullscreenElement || document.webkitFullscreenElement) === el)
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    }
+    // platno gre nad glavo in doke (kjer brskalnik celega zaslona ne zna, npr. iPhone)
+    document.body.classList.toggle('pripomocek-cel',
+      vklop || !!(typeof Miselni !== 'undefined' && Miselni.cel) || !!$('.pw.cel-zaslon'));
+    $('#q-cel').textContent = vklop ? '✕ Zapri cel zaslon' : 'Cel zaslon';
+    requestAnimationFrame(() => this._razporedi());
   },
 };

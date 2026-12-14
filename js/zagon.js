@@ -189,6 +189,14 @@ function poveziOrodja() {
   $('#q-izbira-zapri').addEventListener('click', () => Pustolovscina.zapriIzbiro());
   $('#q-ogled').addEventListener('click', () => Pustolovscina.preklopiOgled());
   $('#q-izhod').addEventListener('click', () => Pustolovscina.preklopiOgled());
+  $('#q-cel').addEventListener('click', () => Pustolovscina.preklopiCel());
+  // brskalnik je zapustil cel zaslon (Esc): tudi pustolovščina gre nazaj v okno
+  const obIzhoduQ = () => {
+    if (Pustolovscina.cel && (document.fullscreenElement || document.webkitFullscreenElement) !== $('#prevzem-quest'))
+      Pustolovscina.preklopiCel(false);
+  };
+  document.addEventListener('fullscreenchange', obIzhoduQ);
+  document.addEventListener('webkitfullscreenchange', obIzhoduQ);
 
   // Izbirnik junakov je premakljiv. Skupnega pripomočka ne uporabimo, ker
   // omejuje na pozitivne odmike, tu pa je treba okno znati dvigniti navzgor.
@@ -290,6 +298,7 @@ function poveziTipke() {
     if (e.key === 'Escape') {
       if (Zreb.predstavitev) Zreb.preklopiPredstavitev(false);
       else if ($('#q-slavje').classList.contains('vidno')) $('#q-slavje').classList.remove('vidno');
+      else if (Pustolovscina.cel) Pustolovscina.preklopiCel(false);
       else if ($('#plosca').classList.contains('odprt')) Plosca.zapri();
       else if (Prevzem.zgornje()) Prevzem.zapri(Prevzem.zgornje());
     }
