@@ -108,6 +108,16 @@ const POTI = {
              'Bralec urokov',
              'Arhimag'],
   },
+  vikinginja: {
+    mapa: 'valkira', svojeOzadje: true, pripona: 'jpg',   // slike so celi prizori, ne izrezani liki
+    ime: 'Astrid', barva: '#B23A3A',
+    nivoji: ['Ribiška deklica',
+             'Mlada veslačica',
+             'Ščitna deklica',
+             'Bojevnica fjordov',
+             'Gromska bojevnica',
+             'Valkira'],
+  },
 };
 
 /* Mapa je poimenovana po 6. stopnji junaka, ključ poti pa ostaja nespremenjen —
