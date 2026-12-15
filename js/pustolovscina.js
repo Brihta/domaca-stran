@@ -118,6 +118,16 @@ const POTI = {
              'Gromska bojevnica',
              'Valkira'],
   },
+  samorog: {
+    mapa: 'krilati-samorog', svojeOzadje: true, pripona: 'jpg',   // slike so celi prizori, ne izrezani liki
+    ime: 'Samorog Lumi', barva: '#3FA9D8',
+    nivoji: ['Snežni žrebiček',
+             'Mrazna griva',
+             'Ledeni rog',
+             'Kristalni samorog',
+             'Severni sij',
+             'Krilati samorog'],
+  },
 };
 
 /* Mapa je poimenovana po 6. stopnji junaka, ključ poti pa ostaja nespremenjen —

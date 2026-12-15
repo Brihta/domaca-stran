@@ -1,4 +1,4 @@
-const CACHE = 'zaslon-v93';
+const CACHE = 'zaslon-v94';
 
 /** Lupina aplikacije. */
 const ASSETS = [
