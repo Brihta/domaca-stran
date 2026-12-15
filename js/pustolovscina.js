@@ -128,6 +128,16 @@ const POTI = {
              'Severni sij',
              'Krilati samorog'],
   },
+  gusar: {
+    mapa: 'kapitan-sedmih-morij', svojeOzadje: true, pripona: 'jpg',   // slike so celi prizori, ne izrezani liki
+    ime: 'Kapitan Luka', barva: '#1D3F6E',
+    nivoji: ['Mali mornar',
+             'Plezalec na jambor',
+             'Lovec na zaklade',
+             'Gusarski mečevalec',
+             'Prvi častnik',
+             'Kapitan sedmih morij'],
+  },
 };
 
 /* Mapa je poimenovana po 6. stopnji junaka, ključ poti pa ostaja nespremenjen —
