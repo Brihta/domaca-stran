@@ -138,6 +138,16 @@ const POTI = {
              'Prvi častnik',
              'Kapitan sedmih morij'],
   },
+  vila: {
+    mapa: 'kraljica-pomladi', svojeOzadje: true, pripona: 'jpg',   // slike so celi prizori, ne izrezani liki
+    ime: 'Vila Lila', barva: '#E0559A',
+    nivoji: ['Cvetni popek',
+             'Rosna kapljica',
+             'Metuljčica',
+             'Cvetna vila',
+             'Varuhinja pomladi',
+             'Kraljica pomladi'],
+  },
 };
 
 /* Mapa je poimenovana po 6. stopnji junaka, ključ poti pa ostaja nespremenjen —
@@ -446,7 +456,7 @@ const Pustolovscina = {
     $('#q-izbira-ime').textContent = ime;
     $('#q-izbira-mreza').innerHTML = Object.entries(POTI).map(([k, p]) => `
       <button class="q-pot${k === trenutna ? ' on' : ''}" data-pot="${k}" style="--pb:${p.barva}">
-        <img class="${p.svojeOzadje ? 'ima-ozadje' : 'brez-ozadja'}" src="${slikaPoti(k, 6)}" alt="" loading="lazy">
+        <img class="${p.svojeOzadje ? 'ima-ozadje' : 'brez-ozadja'}" src="${slikaPoti(k, 1)}" alt="" loading="lazy">
         <span class="q-pot-ime">${ubezi(p.ime)}</span>
       </button>`).join('');
 
